@@ -5,6 +5,7 @@ import {
   Alert, Image, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Logo from '../welcome/Logo';
 
 const colors = {
   navy: '#111d35',
@@ -67,7 +68,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.hero}>
-          <Image source={require('./assets/mountains.jpg')} style={styles.fullImage} />
+          <Image source={require('./assets/backg.png')} style={styles.fullImage} />
           <LinearGradient
             colors={[colors.navy, 'rgba(17,29,53,0.35)', colors.navy]}
             locations={[0, 0.44, 1]}
@@ -76,7 +77,9 @@ export default function HomeScreen() {
           <SafeAreaView edges={['left', 'right']}>
             <View style={styles.heroContent}>
               <View style={styles.brandRow}>
-                <Text style={styles.brand}>avealo <Text style={styles.accent}>.</Text></Text>
+                <View>
+                  <Logo width={92} color="#ffffff" animated />
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Notifications"
@@ -217,7 +220,7 @@ const styles = StyleSheet.create({
   brand: { color: colors.white, fontSize: 31, fontWeight: '700', letterSpacing: -1.5 },
   notification: { alignItems: 'center', justifyContent: 'center', width: 44, height: 38 },
   accent: { color: colors.teal },
-  headline: { color: colors.white, fontSize: 34, fontWeight: '700', letterSpacing: -1.4 },
+  headline: { color: colors.white, fontSize: 34, fontWeight: '700', letterSpacing: -2.4, marginTop: 42 },
   tagline: { color: '#d4dbea', fontSize: 14, marginTop: 4, marginBottom: 13 },
   search: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, backgroundColor: colors.white, borderRadius: 18 },
   searchInput: { flex: 1, paddingVertical: 12, fontSize: 15, color: colors.navy },
