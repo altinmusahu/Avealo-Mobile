@@ -5,6 +5,7 @@ import {
   Alert, Image, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BottomNavigation from '../navigation/BottomNavigation';
 import Logo from '../welcome/Logo';
 
 const colors = {
@@ -24,13 +25,6 @@ const destinations = [
   { name: 'Japan', flag: '🇯🇵', image: require('./assets/japan.jpg') },
   { name: 'Italy', flag: '🇮🇹', image: require('./assets/italy.jpg') },
 ];
-
-const tabs = [
-  { label: 'Home', icon: 'home' },
-  { label: 'Explore', icon: 'compass-outline' },
-  { label: 'My eSIMs', icon: 'document-text-outline' },
-  { label: 'Account', icon: 'person-outline' },
-] as const;
 
 function showMessage(title: string, message: string) {
   if (Platform.OS === 'web') {
@@ -178,32 +172,7 @@ export default function HomeScreen() {
           </View>
         </SafeAreaView>
       </ScrollView>
-      <SafeAreaView style={styles.footer} edges={['bottom', 'left', 'right']}>
-        <View style={styles.tabBar}>
-          {tabs.map(({ label, icon }) => {
-            const active = label === 'Home';
-            const disabled = label === 'My eSIMs' || label === 'Account';
-            return (
-              <Pressable
-                key={label}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active, disabled }}
-                disabled={disabled}
-                onPress={active ? () => {
-                  setCategory('Country');
-                  setQuery('');
-                  search.current?.blur();
-                  scroll.current?.scrollTo({ y: 0 });
-                } : browseDestinations}
-                style={styles.tab}
-              >
-                <Ionicons name={icon} size={22} color={active ? colors.blue : colors.muted} />
-                <Text style={[styles.tabLabel, active && styles.activeTab]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </SafeAreaView>
+      <BottomNavigation activeTab="home" onExplorePress={browseDestinations} />
     </View>
   );
 }
@@ -248,9 +217,4 @@ const styles = StyleSheet.create({
   planButton: { backgroundColor: colors.blue, borderRadius: 12, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   planButtonLabel: { color: colors.white, fontSize: 13, fontWeight: '600' },
   empty: { color: colors.muted, fontSize: 14 },
-  footer: { backgroundColor: colors.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#eee9e4' },
-  tabBar: { flexDirection: 'row', paddingHorizontal: 12 },
-  tab: { flex: 1, minHeight: 65, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  tabLabel: { color: colors.muted, fontSize: 11 },
-  activeTab: { color: colors.blue, fontWeight: '700' },
 });
