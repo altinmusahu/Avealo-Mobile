@@ -22,6 +22,10 @@ export default function WelcomeScreen() {
     router.push('/login');
   }
 
+  function openSignUp() {
+    router.push('/signup');
+  }
+
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" />
@@ -63,7 +67,7 @@ export default function WelcomeScreen() {
             </View>
             <Pressable
               accessibilityRole="button"
-              onPress={openLogin}
+              onPress={openSignUp}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
             >
               <LinearGradient

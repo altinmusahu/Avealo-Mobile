@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { type ComponentProps } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const colors = {
@@ -21,20 +21,9 @@ const tabs: { id: Tab; label: string; icon: ComponentProps<typeof Ionicons>['nam
 
 type BottomNavigationProps = {
   activeTab: Tab;
-  onExplorePress?: () => void;
 };
 
-function showAccountMessage() {
-  const message = 'Account settings will be available soon.';
-  if (Platform.OS === 'web') {
-    window.alert(`Account\n\n${message}`);
-    return;
-  }
-
-  Alert.alert('Account', message);
-}
-
-export default function BottomNavigation({ activeTab, onExplorePress }: BottomNavigationProps) {
+export default function BottomNavigation({ activeTab }: BottomNavigationProps) {
   const router = useRouter();
 
   function navigate(tab: Tab) {
@@ -45,14 +34,13 @@ export default function BottomNavigation({ activeTab, onExplorePress }: BottomNa
         router.replace('/home');
         break;
       case 'explore':
-        if (onExplorePress) onExplorePress();
-        else router.replace('/home');
+        router.replace('/destinations');
         break;
       case 'esims':
         router.replace('/myesims');
         break;
       case 'account':
-        showAccountMessage();
+        router.replace('/account');
         break;
     }
   }

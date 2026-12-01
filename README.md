@@ -27,8 +27,10 @@ Run `npm run build:web` to export the production site to `dist/`. Run `npx expo 
 
 ## Project structure
 
-- `src/app/` contains file-based routes and the root layout.
-- `src/features/home/` contains the shared Home screen. As you add features, keep their screens, components, and hooks together under `src/features/`.
+- `src/app/` contains file-based routes and the root layout. `src/app/api/[...path]+api.ts` forwards the web build's API calls to avealo.com (no CORS in the browser).
+- `src/features/<feature>/` holds each feature's screens, `components/`, `viewModels/` (hooks with the screen's state and actions) and `lib/` (pure helpers): `auth`, `home`, `destinations`, `checkout`, `esims`.
+- `src/services/` calls the API, one folder per area (`api`, `auth`, `catalogue`, `checkout`, `account`). Screens never call `fetch` themselves: page → viewModel → service.
+- The API URL lives in `app.json` → `expo.extra.apiUrl`.
 - Use component state for screen-local behavior and extract shared code when another feature needs it.
 
 Run `npm run lint` and `npm run typecheck` before committing.

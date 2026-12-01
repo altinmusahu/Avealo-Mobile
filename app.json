@@ -19,6 +19,17 @@
         {
           "backgroundColor": "#208AEF"
         }
+      ],
+      "expo-secure-store",
+      "expo-image",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Avealo uses your photo library so you can choose a profile photo.",
+          "cameraPermission": "Avealo uses your camera so you can take a profile photo.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
@@ -26,6 +37,7 @@
       "reactCompiler": true
     },
     "extra": {
+      "apiUrl": "https://avealo.com/api",
       "router": {
         "asyncRoutes": {
           "web": true

@@ -1,1 +1,1 @@
-export { default } from '@/features/home/MyesimsScreen';
+export { default } from '@/features/esims/MyEsimsScreen';

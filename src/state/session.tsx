@@ -1,72 +1,96 @@
-import { createContext, use, useState, type ReactNode } from 'react';
+import type { Href } from 'expo-router';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { ApiError, setUnauthorizedHandler } from '@/services/api/apiClient';
+import { getSessionCookie } from '@/services/api/sessionCookie';
+import { authService } from '@/services/auth/authService';
+import type { Session, User } from '@/services/auth/authTypes';
 
 /**
- * signedOut  → welcome / phone / code screens
- * onboarding → the 4 onboarding steps (new clients only)
- * active     → the main app (tabs)
+ * loading   → restoring the saved session at app start (splash screen is shown)
+ * signedOut → welcome / login / sign-up
+ * signedIn  → a session exists; check `user.emailVerified` for the verify step
  */
-export type SessionStatus = 'signedOut' | 'onboarding' | 'active';
-export type SignInIntent = 'signup' | 'login';
-export type CodeChannel = 'sms' | 'call';
-
-type PendingSignIn = {
-  intent: SignInIntent;
-  /** E.164, e.g. +41791234567 */
-  phone: string;
-  /** Human-readable, e.g. +41 79 123 45 67 */
-  displayPhone: string;
-  channel: CodeChannel;
-};
+export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
 
 type SessionContextValue = {
   status: SessionStatus;
-  pending: PendingSignIn | null;
-  setIntent: (intent: SignInIntent) => void;
-  intent: SignInIntent;
-  requestCode: (input: Omit<PendingSignIn, 'intent'>) => Promise<void>;
-  verifyCode: (code: string) => Promise<boolean>;
-  completeOnboarding: () => void;
-  signOut: () => void;
+  user: User | null;
+  /** Store the session returned by login / sign-up. */
+  startSession: (session: Session) => void;
+  /** Replace the user, e.g. after verifying the email or editing the profile. */
+  updateUser: (user: User) => void;
+  /** Reload the user from the API. */
+  refresh: () => Promise<void>;
+  signOut: () => Promise<void>;
+  /**
+   * Where to go after the next sign-in, e.g. the plan being bought when the
+   * session expired at checkout. The root layout sends the user to login, then here.
+   */
+  returnTo: Href | null;
+  setReturnTo: (href: Href | null) => void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * Mock session. The backend will replace `requestCode` / `verifyCode` with real
- * API calls and persist the token (e.g. expo-secure-store). Until then the
- * session lives in memory and starts signed out after a full app restart.
- */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<SessionStatus>('signedOut');
-  const [intent, setIntent] = useState<SignInIntent>('signup');
-  const [pending, setPending] = useState<PendingSignIn | null>(null);
+  const [status, setStatus] = useState<SessionStatus>('loading');
+  const [user, setUser] = useState<User | null>(null);
+  const [returnTo, setReturnTo] = useState<Href | null>(null);
 
-  const requestCode: SessionContextValue['requestCode'] = async (input) => {
-    await wait(500);
-    setPending({ ...input, intent });
-  };
+  function clear() {
+    setUser(null);
+    setStatus('signedOut');
+  }
 
-  const verifyCode = async (code: string) => {
-    await wait(700);
-    if (code === '000000') return false;
-    setStatus(pending?.intent === 'login' ? 'active' : 'onboarding');
-    return true;
-  };
+  async function refresh() {
+    try {
+      const session = await authService.getSession();
+      setUser(session.user);
+      setStatus('signedIn');
+    } catch (error) {
+      // 401 → no valid session. Anything else (offline, 5xx) also lands on the
+      // welcome screen for now; the saved cookie is kept so a retry can succeed.
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        console.warn('Could not restore the session', error);
+      }
+      clear();
+    }
+  }
+
+  useEffect(() => {
+    setUnauthorizedHandler(clear);
+
+    // Skip the request when nothing was saved (native). On the web the browser
+    // holds the cookie, so always ask.
+    getSessionCookie().then(async (cookie) => {
+      if (cookie || process.env.EXPO_OS === 'web') await refresh();
+      else clear();
+    });
+
+    return () => setUnauthorizedHandler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const value: SessionContextValue = {
     status,
-    pending,
-    intent,
-    setIntent,
-    requestCode,
-    verifyCode,
-    completeOnboarding: () => setStatus('active'),
-    signOut: () => {
-      setPending(null);
-      setStatus('signedOut');
+    user,
+    startSession: (session) => {
+      setUser(session.user);
+      setStatus('signedIn');
     },
+    updateUser: setUser,
+    refresh,
+    signOut: async () => {
+      try {
+        await authService.logout();
+      } catch (error) {
+        console.warn('Logout request failed; signing out locally', error);
+      }
+      setReturnTo(null);
+      clear();
+    },
+    returnTo,
+    setReturnTo,
   };
 
   return <SessionContext value={value}>{children}</SessionContext>;

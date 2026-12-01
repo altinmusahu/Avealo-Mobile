@@ -1,12 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { type ComponentRef, useRef, useState } from 'react';
 import {
-  Alert, Image, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
+  Alert, Image, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import DestinationRow from '../destinations/components/DestinationRow';
+import PhotoCard from '../destinations/components/PhotoCard';
+import RegionalCard from '../destinations/components/RegionalCard';
+import { LoadingState, MessageState, PreviewBanner } from '../destinations/components/StateViews';
 import BottomNavigation from '../navigation/BottomNavigation';
 import Logo from '../welcome/Logo';
+import { HOME_CATEGORIES, useHomeViewModel } from './viewModels/useHomeViewModel';
 
 const colors = {
   navy: '#111d35',
@@ -16,15 +20,6 @@ const colors = {
   muted: '#65738b',
   white: '#ffffff',
 };
-
-const categories = ['Country', 'Regional', 'Global'] as const;
-type Category = (typeof categories)[number];
-
-const destinations = [
-  { name: 'Switzerland', flag: '🇨🇭', image: require('./assets/switzerland.jpg') },
-  { name: 'Japan', flag: '🇯🇵', image: require('./assets/japan.jpg') },
-  { name: 'Italy', flag: '🇮🇹', image: require('./assets/italy.jpg') },
-];
 
 function showMessage(title: string, message: string) {
   if (Platform.OS === 'web') {
@@ -36,30 +31,19 @@ function showMessage(title: string, message: string) {
 }
 
 export default function HomeScreen() {
-  const [category, setCategory] = useState<Category>('Country');
-  const [query, setQuery] = useState('');
-  const search = useRef<ComponentRef<typeof TextInput>>(null);
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const normalizedQuery = query.trim().toLowerCase();
-  const results = destinations.filter(({ name }) => name.toLowerCase().includes(normalizedQuery));
-  const hasPlan = category === 'Country' && results.includes(destinations[0]);
-
-  function browseDestinations() {
-    setCategory('Country');
-    setQuery('');
-    scroll.current?.scrollTo({ y: 0 });
-    search.current?.focus();
-  }
+  const vm = useHomeViewModel();
+  const categoryLabel = HOME_CATEGORIES.find((item) => item.id === vm.category)?.label ?? '';
 
   return (
     <View style={[styles.screen, Platform.OS === 'web' && styles.webScreen]}>
       <StatusBar barStyle="light-content" />
       <SafeAreaView style={styles.topInset} edges={['top']} />
       <ScrollView
-        ref={scroll}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={vm.refreshing} onRefresh={vm.refresh} tintColor={colors.white} />}
       >
         <View style={styles.hero}>
           <Image source={require('./assets/backg.png')} style={styles.fullImage} />
@@ -91,31 +75,32 @@ export default function HomeScreen() {
               <View style={styles.search}>
                 <Ionicons name="search-outline" size={20} color={colors.blue} />
                 <TextInput
-                  ref={search}
                   style={styles.searchInput}
                   accessibilityLabel="Search destinations"
+                  autoCorrect={false}
                   placeholder="Where are you travelling?"
                   placeholderTextColor={colors.muted}
-                  value={query}
-                  onChangeText={setQuery}
+                  value={vm.query}
+                  onChangeText={vm.setQuery}
+                  onSubmitEditing={() => vm.searching && vm.searchAll()}
                   returnKeyType="search"
                 />
-                {!!query && (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => setQuery('')}>
+                {!!vm.query && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => vm.setQuery('')}>
                     <Ionicons name="close-circle" size={20} color={colors.muted} />
                   </Pressable>
                 )}
               </View>
-              <View style={styles.segments}>
-                {categories.map((item) => (
+              <View style={styles.segments} accessibilityRole="tablist">
+                {HOME_CATEGORIES.map((item) => (
                   <Pressable
-                    key={item}
+                    key={item.id}
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: category === item }}
-                    onPress={() => setCategory(item)}
-                    style={[styles.segment, category === item && styles.selectedSegment]}
+                    accessibilityState={{ selected: vm.category === item.id }}
+                    onPress={() => vm.setCategory(item.id)}
+                    style={[styles.segment, vm.category === item.id && styles.selectedSegment]}
                   >
-                    <Text style={[styles.segmentLabel, category === item && styles.selectedLabel]}>{item}</Text>
+                    <Text style={[styles.segmentLabel, vm.category === item.id && styles.selectedLabel]}>{item.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -125,54 +110,86 @@ export default function HomeScreen() {
 
         <SafeAreaView edges={['left', 'right']}>
           <View style={styles.content}>
-            {category === 'Country' && (
+            {vm.isPreview && <PreviewBanner />}
+
+            {vm.loading ? (
+              <LoadingState />
+            ) : vm.error ? (
+              <MessageState title="Couldn’t load destinations" body={vm.error} actionLabel="Try again" onAction={vm.retry} />
+            ) : vm.unavailable ? (
+              <MessageState title="The eSIM catalogue is temporarily unavailable" body="Pull down to try again." />
+            ) : vm.searching ? (
               <View style={styles.section}>
-                <View style={styles.sectionHeading}>
-                  <Text accessibilityRole="header" style={styles.sectionTitle}>Popular destinations</Text>
-                  <Pressable accessibilityRole="button" hitSlop={8} onPress={browseDestinations}>
-                    <Text style={styles.seeAll}>See all</Text>
-                  </Pressable>
-                </View>
-                {results.length ? (
-                  <View style={styles.destinations}>
-                    {results.map(({ name, flag, image }) => (
-                      <Pressable key={name} accessibilityRole="button" onPress={() => setQuery(name)} style={styles.destination}>
-                        <Image source={image} style={styles.fullImage} resizeMode="cover" />
-                        <LinearGradient colors={['transparent', 'rgba(10,20,39,0.85)']} style={styles.cardShade} />
-                        <Text accessible={false} style={styles.flag}>{flag}</Text>
-                        <Text style={styles.destinationName}>{name}</Text>
-                      </Pressable>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>Results</Text>
+                {vm.results.length ? (
+                  <View style={styles.list}>
+                    {vm.results.map((entry) => (
+                      <DestinationRow key={entry.slug} entry={entry} onPress={() => vm.openEntry(entry)} />
                     ))}
                   </View>
-                ) : <Text style={styles.empty}>No destinations match your search.</Text>}
+                ) : (
+                  <Text style={styles.empty}>No {categoryLabel.toLowerCase()} plans match “{vm.query.trim()}”.</Text>
+                )}
+                <Pressable accessibilityRole="button" onPress={vm.searchAll} hitSlop={8}>
+                  <Text style={styles.seeAll}>
+                    {vm.moreResults > 0 ? `See all ${vm.results.length + vm.moreResults} results` : 'Search all destinations'}
+                  </Text>
+                </Pressable>
               </View>
-            )}
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Popular eSIM plans</Text>
-              {hasPlan ? (
-                <View style={styles.plan}>
-                  <Text style={styles.planName}>🇨🇭  Switzerland</Text>
-                  <View style={styles.planRow}>
-                    <View>
-                      <Text style={styles.dataAmount}>5 GB</Text>
-                      <Text style={styles.duration}>7 days</Text>
-                    </View>
-                    <Text style={styles.price}>CHF 8.90</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => showMessage('Switzerland eSIM', '5 GB of data for 7 days · CHF 8.90')}
-                      style={styles.planButton}
+            ) : (
+              <>
+                {vm.popular.length > 0 && (
+                  <View style={styles.section}>
+                    <SectionHeading title="Popular destinations" onSeeAll={vm.seeAll} />
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.cards}
+                      style={styles.bleed}
                     >
-                      <Text style={styles.planButtonLabel}>View plan</Text>
-                    </Pressable>
+                      {vm.popular.map((entry) => (
+                        <PhotoCard key={entry.slug} entry={entry} onPress={() => vm.openEntry(entry)} />
+                      ))}
+                    </ScrollView>
                   </View>
+                )}
+
+                <View style={styles.section}>
+                  <SectionHeading
+                    title={vm.category === 'country' ? 'Top countries' : `${categoryLabel} eSIMs`}
+                    onSeeAll={vm.seeAll}
+                  />
+                  {vm.list.length ? (
+                    <View style={styles.list}>
+                      {vm.list.map((entry) =>
+                        vm.category === 'country' ? (
+                          <DestinationRow key={entry.slug} entry={entry} onPress={() => vm.openEntry(entry)} />
+                        ) : (
+                          <RegionalCard key={entry.slug} entry={entry} onPress={() => vm.openEntry(entry)} />
+                        ),
+                      )}
+                    </View>
+                  ) : (
+                    <Text style={styles.empty}>No {categoryLabel.toLowerCase()} plans available right now.</Text>
+                  )}
                 </View>
-              ) : <Text style={styles.empty}>{category === 'Country' ? 'No plans match your search.' : `No ${category.toLowerCase()} plans available.`}</Text>}
-            </View>
+              </>
+            )}
           </View>
         </SafeAreaView>
       </ScrollView>
-      <BottomNavigation activeTab="home" onExplorePress={browseDestinations} />
+      <BottomNavigation activeTab="home" />
+    </View>
+  );
+}
+
+function SectionHeading({ title, onSeeAll }: { title: string; onSeeAll: () => void }) {
+  return (
+    <View style={styles.sectionHeading}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`See all: ${title}`} hitSlop={8} onPress={onSeeAll}>
+        <Text style={styles.seeAll}>See all</Text>
+      </Pressable>
     </View>
   );
 }
@@ -186,7 +203,6 @@ const styles = StyleSheet.create({
   fullImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   heroContent: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 16 },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  brand: { color: colors.white, fontSize: 31, fontWeight: '700', letterSpacing: -1.5 },
   notification: { alignItems: 'center', justifyContent: 'center', width: 44, height: 38 },
   accent: { color: colors.teal },
   headline: { color: colors.white, fontSize: 34, fontWeight: '700', letterSpacing: -2.4, marginTop: 42 },
@@ -199,22 +215,12 @@ const styles = StyleSheet.create({
   segmentLabel: { color: '#e1e7f2', fontSize: 14 },
   selectedLabel: { color: colors.navy, fontWeight: '700' },
   content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 10, gap: 24 },
-  section: { gap: 19 },
+  section: { gap: 16 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { color: colors.navy, fontSize: 20, fontWeight: '700', letterSpacing: -0.5 },
-  seeAll: { color: colors.blue, fontSize: 12, fontWeight: '700' },
-  destinations: { flexDirection: 'row', gap: 12 },
-  destination: { width: '30%', flexGrow: 1, maxWidth: '34%', aspectRatio: 0.64, backgroundColor: '#b7c8d7', borderRadius: 18, overflow: 'hidden', padding: 12, justifyContent: 'space-between' },
-  cardShade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '57%' },
-  flag: { fontSize: 15 },
-  destinationName: { color: colors.white, fontSize: 14, fontWeight: '600' },
-  plan: { backgroundColor: colors.white, borderRadius: 22, padding: 20, gap: 20 },
-  planName: { color: colors.navy, fontSize: 16, fontWeight: '700' },
-  planRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  dataAmount: { color: colors.navy, fontSize: 24, fontWeight: '700' },
-  duration: { color: colors.muted, fontSize: 12, marginTop: 3 },
-  price: { color: colors.blue, fontSize: 19, fontWeight: '700' },
-  planButton: { backgroundColor: colors.blue, borderRadius: 12, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
-  planButtonLabel: { color: colors.white, fontSize: 13, fontWeight: '600' },
+  seeAll: { color: colors.blue, fontSize: 13, fontWeight: '700' },
+  bleed: { marginHorizontal: -24 },
+  cards: { gap: 12, paddingHorizontal: 24 },
+  list: { gap: 10 },
   empty: { color: colors.muted, fontSize: 14 },
 });
