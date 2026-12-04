@@ -43,3 +43,22 @@ export type ResendVerificationResponse = {
   /** ISO date-time, or null when a resend is available now */
   resendAvailableAt: string | null;
 };
+
+export type GoogleAppStartRequest = {
+  /** Where the backend sends the browser back to: avealo://auth/google (exp://…/--/auth/google in Expo Go). */
+  returnUrl: string;
+  /** base64url(SHA-256(codeVerifier)). Binds the one-time code to this app. */
+  codeChallenge: string;
+};
+
+export type GoogleAppStartResponse = {
+  /** Page to open in the in-app browser; it continues to Google's account chooser. */
+  url: string;
+};
+
+export type GoogleAppExchangeRequest = {
+  /** One-time code from the returnUrl's `?code=`. */
+  code: string;
+  /** The secret whose hash was sent as codeChallenge. */
+  codeVerifier: string;
+};

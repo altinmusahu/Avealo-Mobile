@@ -1,6 +1,9 @@
 import { apiRequest } from '../api/apiClient';
 import { clearSessionCookie } from '../api/sessionCookie';
 import type {
+  GoogleAppExchangeRequest,
+  GoogleAppStartRequest,
+  GoogleAppStartResponse,
   LoginRequest,
   ResendVerificationResponse,
   Session,
@@ -18,6 +21,30 @@ export const authService = {
   /** POST /auth/sign-up/ — creates the account, starts a session and emails a 6-digit code. */
   signUp(body: SignUpRequest) {
     return apiRequest<Session>('/auth/sign-up/', { method: 'POST', body });
+  },
+
+  /**
+   * POST /auth/google/app/ — prepares Google sign-in for the app and returns the
+   * page to open in the browser (on the website's origin). After Google, the
+   * backend redirects the browser to `returnUrl?code=…` or
+   * `returnUrl?error=cancelled|failed|existing`; no browser cookie is set.
+   * `returnUrl` must be avealo://auth/google or exp://<host>[:port]/--/auth/google.
+   * Errors: 400 VALIDATION_ERROR (returnUrl or codeChallenge rejected), 503 (Google
+   * not configured). An older server without the route throws an ApiError whose
+   * `isMissingEndpoint` is true.
+   */
+  startGoogle(body: GoogleAppStartRequest) {
+    return apiRequest<GoogleAppStartResponse>('/auth/google/app/', { method: 'POST', body });
+  },
+
+  /**
+   * POST /auth/google/app/exchange/ — swaps the one-time code (valid 2 minutes,
+   * single use) for a 30-day session, like /auth/login/ (Set-Cookie + `{ user, expiresAt }`).
+   * Errors: 401 UNAUTHORIZED (code unknown, used or expired, or wrong verifier:
+   * don't retry, start over), 429 TOO_MANY_REQUESTS (10 per IP per 15 min, retryAfterSeconds).
+   */
+  exchangeGoogleCode(body: GoogleAppExchangeRequest) {
+    return apiRequest<Session>('/auth/google/app/exchange/', { method: 'POST', body });
   },
 
   /** GET /auth/session/ — the signed-in user, or a 401 when there is no valid session. */

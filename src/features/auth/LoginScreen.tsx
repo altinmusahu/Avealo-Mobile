@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { type ComponentRef, useRef } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AuthLayout from './components/AuthLayout';
 import AuthTextField from './components/AuthTextField';
 import { authColors as colors } from './components/authTheme';
 import FormMessage from './components/FormMessage';
 import PrimaryButton from './components/PrimaryButton';
+import { useGoogleSignInViewModel } from './viewModels/useGoogleSignInViewModel';
 import { useLoginViewModel } from './viewModels/useLoginViewModel';
 
 function showComingSoon(provider: string) {
@@ -18,6 +19,8 @@ function showComingSoon(provider: string) {
 export default function LoginScreen() {
   const router = useRouter();
   const vm = useLoginViewModel();
+  const google = useGoogleSignInViewModel();
+  const busy = vm.isSubmitting || google.isSigningIn;
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   return (
@@ -41,7 +44,7 @@ export default function LoginScreen() {
           onChangeText={vm.setEmail}
           onSubmitEditing={() => passwordInput.current?.focus()}
           error={vm.errors.fields.email}
-          editable={!vm.isSubmitting}
+          editable={!busy}
         />
         <AuthTextField
           ref={passwordInput}
@@ -57,13 +60,18 @@ export default function LoginScreen() {
           passwordVisible={vm.showPassword}
           onTogglePasswordVisible={vm.toggleShowPassword}
           error={vm.errors.fields.password}
-          editable={!vm.isSubmitting}
+          editable={!busy}
         />
       </View>
 
       <View style={styles.actions}>
         <FormMessage message={vm.errors.form} />
-        <PrimaryButton label="Log in" onPress={vm.submit} loading={vm.isSubmitting} />
+        <PrimaryButton
+          label="Log in"
+          onPress={vm.submit}
+          loading={vm.isSubmitting}
+          disabled={google.isSigningIn}
+        />
         <Pressable
           accessibilityRole="link"
           onPress={() => router.replace('/signup')}
@@ -81,12 +89,23 @@ export default function LoginScreen() {
           <Text style={styles.separatorLabel}>or continue with</Text>
           <View style={styles.separatorLine} />
         </View>
+        <FormMessage message={google.error} />
         <Pressable
           accessibilityRole="button"
-          onPress={() => showComingSoon('Google')}
-          style={({ pressed }) => [styles.providerButton, pressed && styles.pressed]}
+          accessibilityState={{ busy: google.isSigningIn, disabled: busy }}
+          disabled={busy}
+          onPress={google.signIn}
+          style={({ pressed }) => [
+            styles.providerButton,
+            pressed && styles.pressed,
+            vm.isSubmitting && styles.disabled,
+          ]}
         >
-          <Ionicons name="logo-google" size={20} color="#4285f4" />
+          {google.isSigningIn ? (
+            <ActivityIndicator color={colors.navy} />
+          ) : (
+            <Ionicons name="logo-google" size={20} color="#4285f4" />
+          )}
           <Text style={styles.providerLabel}>Continue with Google</Text>
         </Pressable>
         <Pressable
@@ -127,5 +146,6 @@ const styles = StyleSheet.create({
   },
   providerLabel: { color: colors.navy, fontSize: 14, fontWeight: '600' },
   pressed: { opacity: 0.86 },
+  disabled: { opacity: 0.5 },
   legal: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });
