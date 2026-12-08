@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import type { CoverageCountry, PlanOption } from '@/services/catalogue/catalogueTypes';
 import CountryMap from './components/CountryMap';
 import DestinationFlag from './components/DestinationFlag';
@@ -29,6 +30,7 @@ export default function DestinationDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const vm = useDestinationDetailViewModel(slug);
+  const { t } = useI18n();
   const [showAllCoverage, setShowAllCoverage] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const { width } = useWindowDimensions();
@@ -42,20 +44,20 @@ export default function DestinationDetailScreen() {
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
         <BackButton onPress={goBack} dark />
         {vm.loading ? (
-          <LoadingState label="Loading plans…" />
+          <LoadingState label={t.destination.loading} />
         ) : vm.notFound ? (
           <MessageState
             icon="map-outline"
-            title="Destination not found"
-            body="It may have been renamed or is no longer sold."
-            actionLabel="Browse destinations"
+            title={t.destination.notFound}
+            body={t.destination.notFoundBody}
+            actionLabel={t.destination.browse}
             onAction={() => router.replace('/destinations')}
           />
         ) : (
           <MessageState
-            title="Couldn’t load this destination"
+            title={t.destination.loadFailed}
             body={vm.error ?? undefined}
-            actionLabel="Try again"
+            actionLabel={t.common.tryAgain}
             onAction={vm.retry}
           />
         )}
@@ -94,12 +96,12 @@ export default function DestinationDetailScreen() {
                 <View style={styles.titleText}>
                   <DestinationFlag entry={entry} size={52} ring />
                   <Text style={styles.kind}>
-                    {kindLabel(entry)}
-                    {entry.kind !== 'country' && entry.countryCount ? ` · ${entry.countryCount} countries` : ''}
+                    {kindLabel(entry, t)}
+                    {entry.kind !== 'country' && entry.countryCount ? ` · ${t.common.countries(entry.countryCount)}` : ''}
                   </Text>
                   <Text
                     accessibilityRole="header"
-                    accessibilityLabel={capital ? `${entry.name}, capital ${capital.name}` : entry.name}
+                    accessibilityLabel={capital ? t.destination.capital(entry.name, capital.name) : entry.name}
                     style={styles.name}
                   >
                     {entry.name}
@@ -118,11 +120,11 @@ export default function DestinationDetailScreen() {
           {vm.isPreview && <PreviewBanner />}
 
           <View style={styles.card}>
-            <Text accessibilityRole="header" style={styles.cardTitle}>Choose your plan</Text>
+            <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.choosePlan}</Text>
             {vm.plansUnavailable ? (
-              <Text style={styles.muted}>Plans are temporarily unavailable. Pull down to try again.</Text>
+              <Text style={styles.muted}>{t.destination.plansUnavailable}</Text>
             ) : !vm.plans.length ? (
-              <Text style={styles.muted}>No plans are available for this destination right now.</Text>
+              <Text style={styles.muted}>{t.destination.noPlans}</Text>
             ) : (
               <View accessibilityRole="radiogroup" style={styles.options}>
                 {vm.plans.map((plan) => (
@@ -139,13 +141,13 @@ export default function DestinationDetailScreen() {
 
           {selected && (
             <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Plan details</Text>
+              <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.planDetails}</Text>
               {selected.details?.name ? <Text style={styles.planName}>{selected.details.name}</Text> : null}
               {vm.facts.map((fact) => (
                 <View key={fact.label} style={styles.fact}>
                   <Text style={styles.factLabel}>{fact.label}</Text>
                   <Text style={[styles.factValue, fact.value === null && styles.factPending]}>
-                    {fact.value ?? 'Not confirmed yet'}
+                    {fact.value ?? t.destination.notConfirmed}
                   </Text>
                 </View>
               ))}
@@ -154,7 +156,7 @@ export default function DestinationDetailScreen() {
 
           {vm.coverage.length > 0 && (
             <View style={styles.card}>
-              <Text accessibilityRole="header" style={styles.cardTitle}>Coverage</Text>
+              <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.coverage}</Text>
               {coverage.map((country) => (
                 <CoverageRow key={country.code} country={country} />
               ))}
@@ -165,20 +167,18 @@ export default function DestinationDetailScreen() {
                   hitSlop={6}
                 >
                   <Text style={styles.link}>
-                    {showAllCoverage ? 'Show fewer' : `Show all ${vm.coverage.length} countries`}
+                    {showAllCoverage ? t.destination.showFewer : t.destination.showAll(vm.coverage.length)}
                   </Text>
                 </Pressable>
               )}
               {vm.pendingCoverage && (
-                <Text style={styles.note}>
-                  Countries marked “Awaiting confirmation” are still being confirmed with our network partner.
-                </Text>
+                <Text style={styles.note}>{t.destination.pendingNote}</Text>
               )}
             </View>
           )}
 
           <View style={styles.card}>
-            <Text accessibilityRole="header" style={styles.cardTitle}>Questions</Text>
+            <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.questions}</Text>
             {vm.faqs.map((faq, index) => {
               const open = openFaq === index;
               return (
@@ -205,7 +205,7 @@ export default function DestinationDetailScreen() {
           <View style={styles.buyInner}>
             <View style={styles.buyText}>
               <Text style={styles.buyLabel}>
-                {planSizeLabel(selected.dataGb)} · {daysLabel(selected.validityDays)}
+                {planSizeLabel(selected.dataGb, t)} · {daysLabel(selected.validityDays, t)}
               </Text>
               <Text style={styles.buyPrice}>
                 {formatPrice(selected.price)} <Text style={styles.buyCurrency}>USD</Text>
@@ -218,7 +218,7 @@ export default function DestinationDetailScreen() {
               onPress={vm.buy}
               style={({ pressed }) => [styles.buyButton, !vm.canBuy && styles.buyDisabled, pressed && styles.pressed]}
             >
-              <Text style={styles.buyButtonLabel}>{vm.isPreview ? 'Preview only' : 'Buy eSIM'}</Text>
+              <Text style={styles.buyButtonLabel}>{vm.isPreview ? t.destination.previewOnly : t.destination.buy}</Text>
               {vm.canBuy && <Ionicons name="arrow-forward" size={18} color={colors.white} />}
             </Pressable>
           </View>
@@ -229,10 +229,11 @@ export default function DestinationDetailScreen() {
 }
 
 function BackButton({ onPress, dark = false }: { onPress: () => void; dark?: boolean }) {
+  const { t } = useI18n();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={t.common.back}
       hitSlop={10}
       onPress={onPress}
       style={[styles.back, dark && styles.backDark]}
@@ -243,12 +244,13 @@ function BackButton({ onPress, dark = false }: { onPress: () => void; dark?: boo
 }
 
 function PlanRow({ plan, selected, onPress }: { plan: PlanOption; selected: boolean; onPress: () => void }) {
+  const { t } = useI18n();
   const calls = plan.details?.kind === 'number';
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={`${planSizeLabel(plan.dataGb)}, ${daysLabel(plan.validityDays)}${calls ? ', with calls' : ''}, ${formatPrice(plan.price)}`}
+      accessibilityLabel={`${planSizeLabel(plan.dataGb, t)}, ${daysLabel(plan.validityDays, t)}${calls ? t.destination.withCalls : ''}, ${formatPrice(plan.price)}`}
       onPress={onPress}
       style={[styles.option, selected && styles.optionSelected]}
     >
@@ -257,12 +259,12 @@ function PlanRow({ plan, selected, onPress }: { plan: PlanOption; selected: bool
       </View>
       <View style={styles.optionText}>
         <View style={styles.optionTop}>
-          <Text style={styles.optionData}>{planSizeLabel(plan.dataGb)}</Text>
-          {plan.mostPicked && <Text style={styles.badge}>Most picked</Text>}
+          <Text style={styles.optionData}>{planSizeLabel(plan.dataGb, t)}</Text>
+          {plan.mostPicked && <Text style={styles.badge}>{t.destination.mostPicked}</Text>}
         </View>
         <Text style={styles.optionDays}>
-          {daysLabel(plan.validityDays)}
-          {calls ? ' · Calls & number' : ''}
+          {daysLabel(plan.validityDays, t)}
+          {calls ? t.destination.callsAndNumber : ''}
         </Text>
       </View>
       <Text style={styles.optionPrice}>{formatPrice(plan.price)}</Text>
@@ -270,13 +272,14 @@ function PlanRow({ plan, selected, onPress }: { plan: PlanOption; selected: bool
   );
 }
 
-const STATUS: Record<CoverageCountry['status'], { label: string; color: string; icon: 'checkmark-circle' | 'time-outline' | 'close-circle-outline' }> = {
-  covered: { label: 'Covered', color: colors.success, icon: 'checkmark-circle' },
-  pending: { label: 'Awaiting confirmation', color: colors.warning, icon: 'time-outline' },
-  excluded: { label: 'Not included', color: colors.muted, icon: 'close-circle-outline' },
+const STATUS: Record<CoverageCountry['status'], { color: string; icon: 'checkmark-circle' | 'time-outline' | 'close-circle-outline' }> = {
+  covered: { color: colors.success, icon: 'checkmark-circle' },
+  pending: { color: colors.warning, icon: 'time-outline' },
+  excluded: { color: colors.muted, icon: 'close-circle-outline' },
 };
 
 function CoverageRow({ country }: { country: CoverageCountry }) {
+  const { t } = useI18n();
   const status = STATUS[country.status];
   const networks = country.status === 'covered' && country.networks?.length ? country.networks.join(' · ') : null;
   return (
@@ -288,7 +291,7 @@ function CoverageRow({ country }: { country: CoverageCountry }) {
       </View>
       <View style={styles.coverageStatus}>
         <Ionicons name={status.icon} size={15} color={status.color} />
-        <Text style={[styles.coverageLabel, { color: status.color }]}>{status.label}</Text>
+        <Text style={[styles.coverageLabel, { color: status.color }]}>{t.destination.coverageStatus[country.status]}</Text>
       </View>
     </View>
   );

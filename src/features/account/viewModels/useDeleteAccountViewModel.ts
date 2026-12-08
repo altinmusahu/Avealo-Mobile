@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getMessages } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
 import { accountService } from '@/services/account/accountService';
 import { useSession } from '@/state/session';
@@ -19,10 +20,11 @@ export function useDeleteAccountViewModel() {
 
   async function remove() {
     if (!confirmed || deleting) return;
+    const t = getMessages();
     const ok = await confirmAction({
-      title: 'Delete your account?',
-      message: 'This can’t be undone. Installed eSIMs keep working until they expire.',
-      confirmLabel: 'Delete account',
+      title: t.deleteAccount.confirmTitle,
+      message: t.deleteAccount.confirmMessage,
+      confirmLabel: t.security.deleteAccount,
       destructive: true,
     });
     if (!ok) return;

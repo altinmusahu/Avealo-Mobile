@@ -4,11 +4,8 @@ import type { CatalogueEntry, PlanKind } from '@/services/catalogue/catalogueTyp
 import { inKind, matchesQuery, popularEntries, sortEntries } from '../../destinations/lib/catalogueLogic';
 import { useCatalogue } from '../../destinations/viewModels/useCatalogue';
 
-export const HOME_CATEGORIES: { id: PlanKind; label: string }[] = [
-  { id: 'country', label: 'Country' },
-  { id: 'super', label: 'Regional' },
-  { id: 'global', label: 'Global' },
-];
+/** Tabs on the home screen; labels are in `t.home.categories`. */
+export const HOME_CATEGORIES: readonly PlanKind[] = ['country', 'super', 'global'];
 
 const SEARCH_RESULTS = 6;
 const TOP_COUNTRIES = 5;

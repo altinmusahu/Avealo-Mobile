@@ -1,14 +1,18 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { apiFetch, apiRequest } from '../api/apiClient';
+import { apiFetch, apiPathFromSiteLink, apiRequest, apiRequestPage, type Page } from '../api/apiClient';
 import type { User } from '../auth/authTypes';
 import type {
   EsimDetail,
   EsimSummary,
+  OrderDetail,
   OrderSummary,
   PhotoContentType,
   UpdateProfileRequest,
 } from './accountTypes';
+
+/** Orders per page; the server allows 1–100. */
+export const ORDERS_PAGE_SIZE = 20;
 
 /** Server limit for profile photos. */
 export const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -47,6 +51,30 @@ export const accountService = {
     return apiRequest<void>('/users/me/photo/', { method: 'DELETE' });
   },
 
+  // ─── Password (live) ──────────────────────────────────────────────────────
+
+  /**
+   * POST /users/me/password/ — signs out every other session; this one stays.
+   * Errors: 400 VALIDATION_ERROR (fieldErrors.currentPassword = wrong password,
+   * fieldErrors.newPassword = same as the current one; no fieldErrors = the
+   * account has no password, e.g. Google-only), 401, 429 (5 tries / 15 min).
+   */
+  changePassword(currentPassword: string, newPassword: string) {
+    return apiRequest<{ signedOutSessions: number }>('/users/me/password/', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+  },
+
+  /**
+   * POST /users/me/password/set-link/ — emails the signed-in user a 30-minute
+   * link to set a new password (forgotten password, or a Google-only account).
+   * Errors: 401, 429, 503.
+   */
+  sendPasswordLink() {
+    return apiRequest<{ sent: boolean; email: string }>('/users/me/password/set-link/', { method: 'POST' });
+  },
+
   // ─── Account deletion (requested from the backend) ───────────────────────
 
   /**
@@ -57,7 +85,7 @@ export const accountService = {
     return apiRequest<void>('/users/me/', { method: 'DELETE', body: { confirmation: 'DELETE' } });
   },
 
-  // ─── eSIMs and orders (requested from the backend) ───────────────────────
+  // ─── eSIMs ──────────────────────────────────────────────────────────────
   // Until they exist these throw an ApiError with `isMissingEndpoint`. No mock:
   // fake eSIMs in someone's account would mislead.
 
@@ -71,22 +99,36 @@ export const accountService = {
     return apiRequest<EsimDetail>(`/users/me/esims/${encodeURIComponent(id)}/`);
   },
 
-  /** GET /users/me/orders/?limit=n — paid orders, newest first. */
-  getOrders(limit = 10) {
-    return apiRequest<OrderSummary[]>(`/users/me/orders/?limit=${limit}`);
+  // ─── Orders (live) ───────────────────────────────────────────────────────
+  // Both need a verified email: 403 FORBIDDEN otherwise.
+
+  /** GET /users/me/orders/?page=&pageSize= — the customer's orders, newest first. */
+  listOrders(page = 1, pageSize = ORDERS_PAGE_SIZE): Promise<Page<OrderSummary>> {
+    return apiRequestPage<OrderSummary>(`/users/me/orders/?page=${page}&pageSize=${pageSize}`);
+  },
+
+  /** The newest few orders (My eSIMs → Recent orders). */
+  async getRecentOrders(count = 5): Promise<OrderSummary[]> {
+    return (await accountService.listOrders(1, count)).items;
+  },
+
+  /** GET /users/me/orders/{id}/ — 404 NOT_FOUND for an unknown id or someone else's order. */
+  getOrder(id: string) {
+    return apiRequest<OrderDetail>(`/users/me/orders/${encodeURIComponent(id)}/`);
   },
 
   // ─── Invoices (live) ─────────────────────────────────────────────────────
 
   /**
-   * GET /orders/{orderId}/invoice/ — the PDF of a paid order (404 otherwise).
+   * GET {invoiceUrl} — the order's PDF invoice, with the session cookie.
+   * `invoiceUrl` is the order's link, relative to the site ("/api/orders/{id}/invoice/").
    * Native: saved to the cache directory; returns its file:// URI to open or share.
    * Web: triggers a browser download; returns null.
    */
-  async downloadInvoice(orderId: string, orderNumber: string): Promise<string | null> {
-    const response = await apiFetch(`/orders/${encodeURIComponent(orderId)}/invoice/`, {
-      accept: 'application/pdf',
-    });
+  async downloadInvoice(invoiceUrl: string, orderNumber: string): Promise<string | null> {
+    const path = apiPathFromSiteLink(invoiceUrl);
+    if (!path) throw new Error(`Not an API link: ${invoiceUrl}`);
+    const response = await apiFetch(path, { accept: 'application/pdf' });
     const filename = `Avealo-invoice-${orderNumber}.pdf`;
 
     if (Platform.OS === 'web') {

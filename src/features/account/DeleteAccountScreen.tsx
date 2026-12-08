@@ -1,34 +1,35 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { colors } from '../destinations/theme';
 import AccountScaffold from './components/AccountScaffold';
 import { DELETE_CONFIRMATION, useDeleteAccountViewModel } from './viewModels/useDeleteAccountViewModel';
 
+/** Icons for `t.deleteAccount.consequences`, in order. */
 const CONSEQUENCES = [
-  { icon: 'person-remove-outline' as const, text: 'Your profile, photo and sign-in methods are removed, and you’re signed out everywhere.' },
-  { icon: 'cellular-outline' as const, text: 'Installed eSIMs keep working until they expire.' },
-  { icon: 'receipt-outline' as const, text: 'Receipts are kept as required by law.' },
-  { icon: 'alert-circle-outline' as const, text: 'This can’t be undone. To use Avealo again you’d create a new account.' },
-];
+  { key: 'profile', icon: 'person-remove-outline' },
+  { key: 'esims', icon: 'cellular-outline' },
+  { key: 'receipts', icon: 'receipt-outline' },
+  { key: 'final', icon: 'alert-circle-outline' },
+] as const;
 
 export default function DeleteAccountScreen() {
   const vm = useDeleteAccountViewModel();
+  const { t } = useI18n();
 
   return (
-    <AccountScaffold title="Delete account">
+    <AccountScaffold title={t.deleteAccount.title}>
       <View style={styles.card}>
         <View style={styles.badge}>
           <Ionicons name="trash-outline" size={26} color={colors.danger} />
         </View>
-        <Text accessibilityRole="header" style={styles.title}>Delete your Avealo account</Text>
-        <Text style={styles.body}>
-          This removes your profile and sign-in methods. Installed eSIMs keep working until they expire; receipts are kept as required by law.
-        </Text>
+        <Text accessibilityRole="header" style={styles.title}>{t.deleteAccount.heading}</Text>
+        <Text style={styles.body}>{t.deleteAccount.body}</Text>
         <View style={styles.list}>
           {CONSEQUENCES.map((item) => (
-            <View key={item.text} style={styles.item}>
+            <View key={item.key} style={styles.item}>
               <Ionicons name={item.icon} size={18} color={colors.muted} />
-              <Text style={styles.itemText}>{item.text}</Text>
+              <Text style={styles.itemText}>{t.deleteAccount.consequences[item.key]}</Text>
             </View>
           ))}
         </View>
@@ -36,25 +37,25 @@ export default function DeleteAccountScreen() {
 
       {vm.unavailable ? (
         <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.cardTitle}>Not available in the app yet</Text>
-          <Text style={styles.body}>
-            We’re still connecting account deletion. Send us a request from {vm.email} and we’ll delete your account for you.
-          </Text>
+          <Text style={styles.cardTitle}>{t.deleteAccount.unavailableTitle}</Text>
+          <Text style={styles.body}>{t.deleteAccount.unavailableBody(vm.email)}</Text>
           <Pressable
             accessibilityRole="link"
             onPress={vm.contactSupport}
             style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
           >
-            <Text style={styles.secondaryLabel}>Contact support</Text>
+            <Text style={styles.secondaryLabel}>{t.common.contactSupport}</Text>
           </Pressable>
         </View>
       ) : (
         <View style={styles.card}>
           <Text style={styles.label}>
-            Type <Text style={styles.code}>{DELETE_CONFIRMATION}</Text> to confirm
+            {t.deleteAccount.typeBefore}
+            <Text style={styles.code}>{DELETE_CONFIRMATION}</Text>
+            {t.deleteAccount.typeAfter}
           </Text>
           <TextInput
-            accessibilityLabel={`Type ${DELETE_CONFIRMATION} to confirm`}
+            accessibilityLabel={t.deleteAccount.typeLabel(DELETE_CONFIRMATION)}
             autoCapitalize="characters"
             autoCorrect={false}
             autoComplete="off"
@@ -73,7 +74,7 @@ export default function DeleteAccountScreen() {
             onPress={vm.remove}
             style={({ pressed }) => [styles.button, styles.danger, !vm.confirmed && styles.disabled, pressed && styles.pressed]}
           >
-            {vm.deleting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.dangerLabel}>Delete my account</Text>}
+            {vm.deleting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.dangerLabel}>{t.deleteAccount.submit}</Text>}
           </Pressable>
         </View>
       )}

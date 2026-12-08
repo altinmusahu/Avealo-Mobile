@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Alert, Platform } from 'react-native';
-import { SITE_URL } from '@/config/env';
+import { formatMonthYear, getMessages, LOCALE_META, LOCALES, type Messages, siteUrl, toLocale } from '@/i18n';
 import type { Currency, User } from '@/services/auth/authTypes';
 
 /** "Altin Musa" → "AM"; no name → first letter of the email (as on the web). */
@@ -18,26 +18,18 @@ export function nameParts(user: Pick<User, 'name' | 'firstName' | 'lastName'>) {
   return { firstName: user.firstName ?? first, lastName: user.lastName ?? rest.join(' ') };
 }
 
-export const LANGUAGES = [
-  { value: 'en', label: 'English' },
-  { value: 'de', label: 'Deutsch' },
-  { value: 'fr', label: 'Français' },
-  { value: 'it', label: 'Italiano' },
-  { value: 'sq', label: 'Shqip' },
-] as const;
+/** The languages the app and the backend support, each in its own name ("Deutsch"). */
+export const LANGUAGES = LOCALES.map((value) => ({ value, label: LOCALE_META[value].nativeName }));
 
-export const CURRENCIES: { value: Currency; label: string }[] = [
-  { value: 'EUR', label: 'Euro' },
-  { value: 'USD', label: 'US Dollar' },
-  { value: 'GBP', label: 'British Pound' },
-  { value: 'CHF', label: 'Swiss Franc' },
-];
+/** Currency codes; their names are in `t.preferences.currencies`. */
+export const CURRENCIES: readonly Currency[] = ['EUR', 'USD', 'GBP', 'CHF'];
 
-export const languageLabel = (locale: string) =>
-  LANGUAGES.find((item) => item.value === locale.split('-')[0])?.label ?? locale;
+export const languageLabel = (locale: string) => {
+  const code = toLocale(locale);
+  return code ? LOCALE_META[code].nativeName : locale;
+};
 
-export const memberSince = (createdAt: string) =>
-  new Date(createdAt).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+export const memberSince = (createdAt: string) => formatMonthYear(createdAt);
 
 // ─── Validation: the same rules as the server's updateProfileSchema ──────────
 
@@ -46,23 +38,26 @@ export const PHONE_MAX = 32;
 
 export type ProfileFieldErrors = Partial<Record<'firstName' | 'lastName' | 'phoneNumber', string>>;
 
-export function validateProfile(fields: { firstName: string; lastName: string; phoneNumber: string }) {
+export function validateProfile(
+  fields: { firstName: string; lastName: string; phoneNumber: string },
+  t: Messages,
+) {
   const errors: ProfileFieldErrors = {};
   const first = fields.firstName.trim();
   const last = fields.lastName.trim();
-  if (first.length > NAME_MAX) errors.firstName = `Use at most ${NAME_MAX} characters.`;
-  if (last.length > NAME_MAX) errors.lastName = `Use at most ${NAME_MAX} characters.`;
+  if (first.length > NAME_MAX) errors.firstName = t.profile.maxChars(NAME_MAX);
+  if (last.length > NAME_MAX) errors.lastName = t.profile.maxChars(NAME_MAX);
   if (!errors.firstName && !errors.lastName && [first, last].filter(Boolean).join(' ').length > NAME_MAX) {
-    errors.lastName = `Use at most ${NAME_MAX} characters for your full name.`;
+    errors.lastName = t.profile.maxCharsFull(NAME_MAX);
   }
 
   const phone = fields.phoneNumber.trim();
   if (phone) {
     const digits = phone.replace(/\D/g, '').length;
     if (phone.length > PHONE_MAX || !/^\+?[\d\s().-]+$/.test(phone)) {
-      errors.phoneNumber = 'Enter a valid phone number.';
+      errors.phoneNumber = t.profile.invalidPhone;
     } else if (digits < 4 || digits > 15) {
-      errors.phoneNumber = 'Enter a number with 4 to 15 digits.';
+      errors.phoneNumber = t.profile.phoneDigits;
     }
   }
   return errors;
@@ -88,7 +83,7 @@ export function confirmAction({
       title,
       message,
       [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: getMessages().common.cancel, style: 'cancel', onPress: () => resolve(false) },
         { text: confirmLabel, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
@@ -106,4 +101,5 @@ export const SITE_LINKS = {
   esimsOnWeb: '/account/esims/',
 } as const;
 
-export const openSite = (path: string) => WebBrowser.openBrowserAsync(`${SITE_URL}${path}`);
+/** Opens the page in the app's language (/de/faq/ …). */
+export const openSite = (path: string) => WebBrowser.openBrowserAsync(siteUrl(path));

@@ -1,10 +1,14 @@
+import { getLocale, getMessages, LOCALE_META } from '@/i18n';
 import type { EsimSummary } from '@/services/account/accountTypes';
 import type { EsimStatus, OrderStatus } from '@/services/checkout/checkoutTypes';
 
+/** "512 MB", "1.5 GB" in the app's language ("1,5 Go" in French). */
 export function formatData(mb: number) {
-  if (mb < 1024) return `${Math.round(mb)} MB`;
+  const t = getMessages().catalogue;
+  if (mb < 1024) return t.mb(Math.round(mb));
   const gb = mb / 1024;
-  return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
+  const number = new Intl.NumberFormat(LOCALE_META[getLocale()].intl, { maximumFractionDigits: 1 }).format(gb);
+  return t.gb(number);
 }
 
 export function daysLeft(expiresAt: string | null) {
@@ -23,24 +27,25 @@ export const isCurrent = (status: EsimStatus) =>
 
 type Tone = 'green' | 'blue' | 'amber' | 'grey';
 
-export const ESIM_STATUS: Record<EsimStatus, { label: string; tone: Tone }> = {
-  PROVISIONING: { label: 'Preparing', tone: 'amber' },
-  READY: { label: 'Ready to install', tone: 'blue' },
-  ACTIVE: { label: 'Active', tone: 'green' },
-  DEPLETED: { label: 'Used up', tone: 'grey' },
-  EXPIRED: { label: 'Expired', tone: 'grey' },
-  CANCELLED: { label: 'Cancelled', tone: 'grey' },
+/** Badge colours; the labels are in `t.esims.status` and `t.orderStatus`. */
+export const ESIM_TONE: Record<EsimStatus, Tone> = {
+  PROVISIONING: 'amber',
+  READY: 'blue',
+  ACTIVE: 'green',
+  DEPLETED: 'grey',
+  EXPIRED: 'grey',
+  CANCELLED: 'grey',
 };
 
-export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = {
-  PENDING: { label: 'Awaiting payment', tone: 'amber' },
-  PAID: { label: 'Paid', tone: 'blue' },
-  FULFILLED: { label: 'Delivered', tone: 'green' },
-  PARTIALLY_FULFILLED: { label: 'Partly delivered', tone: 'amber' },
-  FAILED: { label: 'Failed', tone: 'amber' },
-  CANCELLED: { label: 'Cancelled', tone: 'grey' },
-  REFUNDED: { label: 'Refunded', tone: 'grey' },
-  PARTIALLY_REFUNDED: { label: 'Partly refunded', tone: 'grey' },
+export const ORDER_TONE: Record<OrderStatus, Tone> = {
+  PENDING: 'amber',
+  PAID: 'blue',
+  FULFILLED: 'green',
+  PARTIALLY_FULFILLED: 'amber',
+  FAILED: 'amber',
+  CANCELLED: 'grey',
+  REFUNDED: 'grey',
+  PARTIALLY_REFUNDED: 'grey',
 };
 
 export const TONES: Record<Tone, { color: string; background: string }> = {
@@ -50,5 +55,4 @@ export const TONES: Record<Tone, { color: string; background: string }> = {
   grey: { color: '#536078', background: '#eef0f4' },
 };
 
-export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export { formatDate } from '@/i18n';

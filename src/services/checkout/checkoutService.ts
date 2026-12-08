@@ -1,3 +1,4 @@
+import { getLocale } from '@/i18n';
 import { apiRequest } from '../api/apiClient';
 import type {
   CheckoutOrder,
@@ -9,13 +10,18 @@ import type {
 /** Calls to the checkout endpoints. Both need a signed-in session. */
 export const checkoutService = {
   /**
-   * POST /checkout/ — creates a pending order and returns the page to pay on.
+   * POST /checkout/ — creates a pending order and returns Paysera's payment page.
+   * The site picks the page's language from its avealo_locale cookie.
    * Errors: UNAUTHORIZED (401), VALIDATION_ERROR (400, e.g. acceptTerms),
    * NOT_FOUND (404, plan no longer sold), TOO_MANY_REQUESTS (429),
-   * CHECKOUT_UNAVAILABLE (502/503).
+   * CHECKOUT_UNAVAILABLE (502/503), PAYMENT_GATEWAY_ERROR (502/503).
    */
   startCheckout(body: StartCheckoutRequest) {
-    return apiRequest<StartCheckoutResponse>('/checkout/', { method: 'POST', body });
+    return apiRequest<StartCheckoutResponse>('/checkout/', {
+      method: 'POST',
+      body,
+      cookies: { avealo_locale: getLocale() },
+    });
   },
 
   /**

@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { restoreLocale, setAppLocale } from '@/i18n';
 import { ApiError, setUnauthorizedHandler } from '@/services/api/apiClient';
 import { getSessionCookie } from '@/services/api/sessionCookie';
 import { authService } from '@/services/auth/authService';
@@ -37,6 +38,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [returnTo, setReturnTo] = useState<Href | null>(null);
 
+  /** Signed in, the app speaks the account's language (Preferences → Language). */
+  function applyUser(next: User) {
+    setAppLocale(next.locale);
+    setUser(next);
+  }
+
   function clear() {
     setUser(null);
     setStatus('signedOut');
@@ -45,7 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   async function refresh() {
     try {
       const session = await authService.getSession();
-      setUser(session.user);
+      applyUser(session.user);
       setStatus('signedIn');
     } catch (error) {
       // 401 → no valid session. Anything else (offline, 5xx) also lands on the
@@ -61,8 +68,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(clear);
 
     // Skip the request when nothing was saved (native). On the web the browser
-    // holds the cookie, so always ask.
-    getSessionCookie().then(async (cookie) => {
+    // holds the cookie, so always ask. The device's saved language is restored
+    // first, so the first screen after the splash is already in it.
+    Promise.all([getSessionCookie(), restoreLocale()]).then(async ([cookie]) => {
       if (cookie || process.env.EXPO_OS === 'web') await refresh();
       else clear();
     });
@@ -75,10 +83,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     status,
     user,
     startSession: (session) => {
-      setUser(session.user);
+      applyUser(session.user);
       setStatus('signedIn');
     },
-    updateUser: setUser,
+    updateUser: applyUser,
     refresh,
     signOut: async () => {
       try {

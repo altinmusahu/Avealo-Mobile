@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import Logo from './Logo';
 
 const colors = {
@@ -17,6 +18,7 @@ const colors = {
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { t } = useI18n();
 
   function openLogin() {
     router.push('/login');
@@ -49,18 +51,15 @@ export default function WelcomeScreen() {
         <View style={styles.content}>
           <View>
             <Text accessibilityRole="header" style={styles.headline}>
-              Data for your next{'\n'}
-              <Text style={styles.destination}>destination</Text>
+              {t.welcome.headlineStart}{'\n'}
+              <Text style={styles.destination}>{t.welcome.headlineAccent}</Text>
               <Text style={styles.destinationDot}>.</Text>
             </Text>
-            <Text style={styles.description}>
-              Get online in 190+ countries with an eSIM.{'\n'}
-              No physical SIM, no roaming fees, no hassle.
-            </Text>
+            <Text style={styles.description}>{t.welcome.description}</Text>
           </View>
 
           <View style={styles.actions}>
-            <View style={styles.pagination} accessibilityLabel="Page 1 of 3">
+            <View style={styles.pagination} accessibilityLabel={t.welcome.page(1, 3)}>
               <View style={styles.activePage} />
               <View style={styles.page} />
               <View style={styles.page} />
@@ -74,12 +73,12 @@ export default function WelcomeScreen() {
                 colors={[colors.purple, colors.lavender]}
                 style={styles.buttonGradient}
               >
-                <Text style={styles.buttonLabel}>Find my eSIM</Text>
+                <Text style={styles.buttonLabel}>{t.welcome.signUp}</Text>
                 <Ionicons name="arrow-forward" size={19} color={colors.white} />
               </LinearGradient>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={openLogin} hitSlop={8}>
-              <Text style={styles.loginLink}>I already have an eSIM</Text>
+              <Text style={styles.loginLink}>{t.welcome.logIn}</Text>
             </Pressable>
           </View>
         </View>

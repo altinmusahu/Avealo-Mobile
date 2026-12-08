@@ -1,9 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { colors } from '../theme';
 
-export function LoadingState({ label = 'Loading destinations…' }: { label?: string }) {
+export function LoadingState({ label: custom }: { label?: string }) {
+  const { t } = useI18n();
+  const label = custom ?? t.catalogue.loading;
   return (
     <View style={styles.center} accessibilityRole="progressbar" accessibilityLabel={label}>
       <ActivityIndicator color={colors.blue} />
@@ -43,12 +46,11 @@ export function MessageState({ icon = 'cloud-offline-outline', title, body, acti
 
 /** Shown while the catalogue endpoints aren't on the backend yet. */
 export function PreviewBanner() {
+  const { t } = useI18n();
   return (
     <View style={styles.banner} accessibilityRole="text">
       <Ionicons name="flask-outline" size={18} color={colors.warning} />
-      <Text style={styles.bannerText}>
-        Preview catalogue with sample prices. Live plans and buying arrive when the catalogue API is ready.
-      </Text>
+      <Text style={styles.bannerText}>{t.catalogue.preview}</Text>
     </View>
   );
 }

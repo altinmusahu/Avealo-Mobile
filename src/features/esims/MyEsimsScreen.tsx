@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import type { EsimSummary } from '@/services/account/accountTypes';
 import { formatMoney } from '../checkout/lib/esimInstall';
 import DestinationFlag from '../destinations/components/DestinationFlag';
@@ -20,7 +21,7 @@ import { colors } from '../destinations/theme';
 import BottomNavigation from '../navigation/BottomNavigation';
 import Logo from '../welcome/Logo';
 import { StatusBadge, UsageBar } from './components/EsimParts';
-import { daysLeft, ESIM_STATUS, formatData, formatDate, ORDER_STATUS } from './lib/esimFormat';
+import { daysLeft, ESIM_TONE, formatData, formatDate, ORDER_TONE } from './lib/esimFormat';
 import { useMyEsimsViewModel } from './viewModels/useMyEsimsViewModel';
 
 const flagEntry = (esim: EsimSummary) => ({
@@ -30,6 +31,7 @@ const flagEntry = (esim: EsimSummary) => ({
 
 export default function MyEsimsScreen() {
   const vm = useMyEsimsViewModel();
+  const { t } = useI18n();
 
   return (
     <View style={[styles.screen, Platform.OS === 'web' && styles.webScreen]}>
@@ -52,37 +54,37 @@ export default function MyEsimsScreen() {
             <View style={styles.heroContent}>
               <Logo width={92} color={colors.white} />
               <Text accessibilityRole="header" style={styles.title}>
-                My <Text style={styles.titleAccent}>eSIMs</Text>
+                {t.esims.titleStart}<Text style={styles.titleAccent}>{t.esims.titleAccent}</Text>
               </Text>
-              <Text style={styles.subtitle}>Install, track and manage your plans.</Text>
+              <Text style={styles.subtitle}>{t.esims.subtitle}</Text>
             </View>
           </SafeAreaView>
         </View>
 
         <View style={styles.content}>
           {vm.loading ? (
-            <View style={styles.panel}><LoadingState label="Loading your eSIMs…" /></View>
+            <View style={styles.panel}><LoadingState label={t.esims.loading} /></View>
           ) : vm.unavailable ? (
             <View style={styles.panel}>
               <MessageState
                 icon="phone-portrait-outline"
-                title="Your eSIMs are coming to the app"
-                body="We’re still connecting this screen. Your eSIMs, QR codes and invoices are in My eSIMs on avealo.com and in your confirmation emails."
-                actionLabel="Open My eSIMs on the web"
+                title={t.esims.comingTitle}
+                body={t.esims.comingBody}
+                actionLabel={t.esims.openOnWeb}
                 onAction={vm.openOnWeb}
               />
             </View>
           ) : vm.error ? (
             <View style={styles.panel}>
-              <MessageState title="Couldn’t load your eSIMs" body={vm.error} actionLabel="Try again" onAction={vm.retry} />
+              <MessageState title={t.esims.loadFailed} body={vm.error} actionLabel={t.common.tryAgain} onAction={vm.retry} />
             </View>
           ) : vm.isEmpty ? (
             <View style={styles.panel}>
               <MessageState
                 icon="airplane-outline"
-                title="No eSIMs yet"
-                body="Pick a destination and you’ll be online the moment you land."
-                actionLabel="Find an eSIM"
+                title={t.esims.emptyTitle}
+                body={t.esims.emptyBody}
+                actionLabel={t.esims.find}
                 onAction={vm.browse}
               />
             </View>
@@ -92,7 +94,7 @@ export default function MyEsimsScreen() {
 
               {vm.current.length > 0 && (
                 <View style={styles.section}>
-                  <Text accessibilityRole="header" style={styles.sectionTitle}>More current eSIMs</Text>
+                  <Text accessibilityRole="header" style={styles.sectionTitle}>{t.esims.moreCurrent}</Text>
                   {vm.current.map((esim) => (
                     <EsimRow key={esim.id} esim={esim} onPress={() => vm.openEsim(esim)} />
                   ))}
@@ -101,7 +103,7 @@ export default function MyEsimsScreen() {
 
               {vm.past.length > 0 && (
                 <View style={styles.section}>
-                  <Text accessibilityRole="header" style={styles.sectionTitle}>Past eSIMs</Text>
+                  <Text accessibilityRole="header" style={styles.sectionTitle}>{t.esims.past}</Text>
                   {vm.past.map((esim) => (
                     <EsimRow key={esim.id} esim={esim} onPress={() => vm.openEsim(esim)} />
                   ))}
@@ -112,10 +114,9 @@ export default function MyEsimsScreen() {
 
           {vm.orders && vm.orders.length > 0 && (
             <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Recent orders</Text>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>{t.esims.recentOrders}</Text>
               <View style={styles.orders}>
                 {vm.orders.map((order, index) => {
-                  const status = ORDER_STATUS[order.status];
                   return (
                     <View key={order.id} style={[styles.order, index > 0 && styles.orderDivider]}>
                       <View style={styles.orderText}>
@@ -126,7 +127,7 @@ export default function MyEsimsScreen() {
                       </View>
                       <View style={styles.orderRight}>
                         <Text style={styles.orderTotal}>{formatMoney(order.totalMinor, order.currency)}</Text>
-                        <StatusBadge label={status.label} tone={status.tone} />
+                        <StatusBadge label={t.orderStatus[order.status]} tone={ORDER_TONE[order.status]} />
                       </View>
                     </View>
                   );
@@ -140,8 +141,8 @@ export default function MyEsimsScreen() {
               <Ionicons name="book-outline" size={23} color={colors.blue} />
             </View>
             <View style={styles.guideInfo}>
-              <Text style={styles.guideTitle}>Installation guide</Text>
-              <Text style={styles.guideDescription}>Learn how to install and use your eSIM.</Text>
+              <Text style={styles.guideTitle}>{t.esims.guideTitle}</Text>
+              <Text style={styles.guideDescription}>{t.esims.guideBody}</Text>
             </View>
             <Ionicons name="chevron-forward" size={22} color={colors.muted} />
           </Pressable>
@@ -154,7 +155,8 @@ export default function MyEsimsScreen() {
 }
 
 function FeaturedCard({ esim, onPress }: { esim: EsimSummary; onPress: () => void }) {
-  const status = ESIM_STATUS[esim.status];
+  const { t } = useI18n();
+  const status = { label: t.esims.status[esim.status], tone: ESIM_TONE[esim.status] };
   const days = daysLeft(esim.expiresAt);
   return (
     <Pressable
@@ -168,7 +170,7 @@ function FeaturedCard({ esim, onPress }: { esim: EsimSummary; onPress: () => voi
         <View style={styles.featuredInfo}>
           <Text numberOfLines={1} style={styles.featuredName}>{esim.countryName}</Text>
           <Text style={styles.featuredPlan}>
-            {esim.planName} · {esim.dataTotalMb ? formatData(esim.dataTotalMb) : 'Unlimited'} · {esim.validityDays} days
+            {esim.planName} · {esim.dataTotalMb ? formatData(esim.dataTotalMb) : t.common.unlimited} · {t.common.days(esim.validityDays)}
           </Text>
         </View>
         <StatusBadge label={status.label} tone={status.tone} />
@@ -177,19 +179,19 @@ function FeaturedCard({ esim, onPress }: { esim: EsimSummary; onPress: () => voi
       {esim.status === 'ACTIVE' && (
         <>
           <UsageBar esim={esim} />
-          {days !== null && <Text style={styles.daysLeft}>{days} {days === 1 ? 'day' : 'days'} left</Text>}
+          {days !== null && <Text style={styles.daysLeft}>{t.esims.daysLeft(days)}</Text>}
         </>
       )}
       {esim.status === 'READY' && (
-        <Text style={styles.hint}>Not installed yet. Tap to see your QR code and install it.</Text>
+        <Text style={styles.hint}>{t.esims.notInstalled}</Text>
       )}
       {esim.status === 'PROVISIONING' && (
-        <Text style={styles.hint}>Our partner is creating your eSIM. This usually takes a few seconds.</Text>
+        <Text style={styles.hint}>{t.esims.preparingHint}</Text>
       )}
 
       <View style={styles.featuredAction}>
         <Text style={styles.featuredActionLabel}>
-          {esim.status === 'READY' ? 'Install eSIM' : 'View details'}
+          {esim.status === 'READY' ? t.esims.install : t.esims.viewDetails}
         </Text>
         <Ionicons name="arrow-forward" size={17} color={colors.white} />
       </View>
@@ -198,7 +200,8 @@ function FeaturedCard({ esim, onPress }: { esim: EsimSummary; onPress: () => voi
 }
 
 function EsimRow({ esim, onPress }: { esim: EsimSummary; onPress: () => void }) {
-  const status = ESIM_STATUS[esim.status];
+  const { t } = useI18n();
+  const status = { label: t.esims.status[esim.status], tone: ESIM_TONE[esim.status] };
   return (
     <Pressable
       accessibilityRole="button"
@@ -210,7 +213,7 @@ function EsimRow({ esim, onPress }: { esim: EsimSummary; onPress: () => void }) 
       <View style={styles.rowInfo}>
         <Text numberOfLines={1} style={styles.rowName}>{esim.countryName}</Text>
         <Text numberOfLines={1} style={styles.rowMeta}>
-          {esim.dataTotalMb ? formatData(esim.dataTotalMb) : 'Unlimited'} · {esim.validityDays} days
+          {esim.dataTotalMb ? formatData(esim.dataTotalMb) : t.common.unlimited} · {t.common.days(esim.validityDays)}
         </Text>
       </View>
       <StatusBadge label={status.label} tone={status.tone} />

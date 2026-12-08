@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { getMessages } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
+import { accountService } from '@/services/account/accountService';
 import { checkoutService } from '@/services/checkout/checkoutService';
 import type { CheckoutOrder } from '@/services/checkout/checkoutTypes';
 import type { OrderStatusParams } from './useCheckoutViewModel';
@@ -51,6 +53,9 @@ function phaseFor(order: CheckoutOrder, unpaidChecks: number): OrderPhase {
 
 const KEEP_POLLING: OrderPhase[] = ['checking', 'preparing'];
 
+/** Phases where the order was paid, so it's in the customer's order list. */
+const PAID_PHASES: OrderPhase[] = ['preparing', 'slow', 'ready', 'failed', 'refunded'];
+
 /**
  * Asks the backend (never the redirect) what happened to the order, and keeps
  * asking every 4 s while payment is being confirmed or the eSIM allocated.
@@ -63,7 +68,7 @@ export function useOrderStatusViewModel(params: OrderStatusParams) {
   const [order, setOrder] = useState<CheckoutOrder | null>(null);
   const [phase, setPhase] = useState<OrderPhase>(initialPhase);
   const [error, setError] = useState<string | undefined>(
-    hasReference ? undefined : 'This order link is incomplete.',
+    hasReference ? undefined : getMessages().order.incompleteLink,
   );
   const state = useRef<{ phase: OrderPhase; unpaid: number; failed: number; inFlight: boolean; mounted: boolean }>({
     phase: initialPhase,
@@ -96,7 +101,7 @@ export function useOrderStatusViewModel(params: OrderStatusParams) {
       if (err instanceof ApiError && err.isMissingEndpoint) {
         update('unconfirmable');
       } else if (err instanceof ApiError && err.code === 'NOT_FOUND') {
-        setError('We couldn’t find this order.');
+        setError(getMessages().order.notFound);
         update('error');
       } else {
         s.failed += 1;
@@ -123,6 +128,27 @@ export function useOrderStatusViewModel(params: OrderStatusParams) {
   }, []);
 
   const item = order?.items[0] ?? null;
+  const [openingOrder, setOpeningOrder] = useState(false);
+
+  /** Order detail: this order when its id is known, else the newest order (the one just placed). */
+  async function viewOrder() {
+    const known = order?.id ?? orderId;
+    if (known) {
+      router.push({ pathname: '/order/[id]', params: { id: known } });
+      return;
+    }
+    if (openingOrder) return;
+    setOpeningOrder(true);
+    try {
+      const [newest] = await accountService.getRecentOrders(1);
+      if (newest) router.push({ pathname: '/order/[id]', params: { id: newest.id } });
+      else router.push('/account/orders');
+    } catch {
+      router.push('/account/orders');
+    } finally {
+      setOpeningOrder(false);
+    }
+  }
 
   return {
     phase,
@@ -140,6 +166,8 @@ export function useOrderStatusViewModel(params: OrderStatusParams) {
       slug && planId
         ? router.replace({ pathname: '/checkout/confirm', params: { slug, planId } })
         : router.replace('/destinations'),
+    canViewOrder: PAID_PHASES.includes(phase),
+    viewOrder,
     openMyEsims: () => router.replace('/myesims'),
     done: () => router.replace('/home'),
   };

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { getLocale, getMessages } from '@/i18n';
 import { API_URL } from '@/config/env';
 import {
   SESSION_COOKIE_NAME,
@@ -51,8 +52,8 @@ export class ApiError extends Error {
   }
 }
 
-export const NETWORK_ERROR_MESSAGE =
-  'We could not reach Avealo. Check your internet connection and try again.';
+/** In the app's current language. */
+export const networkErrorMessage = () => getMessages().common.networkError;
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -65,6 +66,8 @@ type RequestOptions = {
   /** Defaults to JSON. */
   accept?: string;
   signal?: AbortSignal;
+  /** More cookies to send with the session (native only; the browser sends its own). */
+  cookies?: Record<string, string>;
 };
 
 const isNative = Platform.OS !== 'web';
@@ -100,14 +103,19 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
  * `path` is relative to API_URL, e.g. `/auth/login/`, and keeps the trailing slash.
  */
 export async function apiFetch(path: string, options: RequestOptions = {}): Promise<Response> {
-  const { method = 'GET', body, binary, accept = 'application/json', signal } = options;
+  const { method = 'GET', body, binary, accept = 'application/json', signal, cookies: extraCookies } = options;
 
-  const headers: Record<string, string> = { Accept: accept };
+  // The server answers in English today; this lets it localize messages later.
+  const headers: Record<string, string> = { Accept: accept, 'Accept-Language': getLocale() };
   if (binary) headers['Content-Type'] = binary.contentType;
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const cookie = await getSessionCookie();
-  if (cookie) headers.Cookie = `${SESSION_COOKIE_NAME}=${cookie}`;
+  const cookies = [
+    ...(cookie ? [`${SESSION_COOKIE_NAME}=${cookie}`] : []),
+    ...(isNative ? Object.entries(extraCookies ?? {}).map(([name, value]) => `${name}=${encodeURIComponent(value)}`) : []),
+  ];
+  if (cookies.length) headers.Cookie = cookies.join('; ');
 
   let response: Response;
   try {
@@ -122,7 +130,7 @@ export async function apiFetch(path: string, options: RequestOptions = {}): Prom
     });
   } catch (error) {
     if ((error as Error)?.name === 'AbortError') throw error;
-    throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+    throw new ApiError(0, 'NETWORK_ERROR', networkErrorMessage());
   }
 
   if (isNative) {
@@ -143,7 +151,7 @@ export async function apiFetch(path: string, options: RequestOptions = {}): Prom
     throw new ApiError(
       response.status,
       json?.error?.code ?? 'HTTP_ERROR',
-      json?.error?.message ?? 'Something went wrong. Please try again.',
+      json?.error?.message ?? getMessages().common.somethingWrong,
       json?.error?.details,
     );
   }
@@ -157,4 +165,32 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (response.status === 204) return undefined as T;
   const json = (await response.json().catch(() => null)) as { data?: T } | null;
   return json?.data as T;
+}
+
+/** `meta` of a paginated list response. */
+export type PageMeta = { page: number; pageSize: number; total: number };
+
+/** One page of a list endpoint: `{ data: [...], meta: { page, pageSize, total } }`. */
+export type Page<T> = { items: T[] } & PageMeta;
+
+/** GET a paginated list and return its items with the paging info. */
+export async function apiRequestPage<T>(path: string, options: RequestOptions = {}): Promise<Page<T>> {
+  const response = await apiFetch(path, options);
+  const json = (await response.json().catch(() => null)) as { data?: T[]; meta?: Partial<PageMeta> } | null;
+  const items = json?.data ?? [];
+  return {
+    items,
+    page: json?.meta?.page ?? 1,
+    pageSize: json?.meta?.pageSize ?? items.length,
+    total: json?.meta?.total ?? items.length,
+  };
+}
+
+/**
+ * API path for a link the API returned relative to the site ("/api/orders/…/invoice/"),
+ * so it can go through apiFetch (cookie, 401 handling). null for links outside the API.
+ */
+export function apiPathFromSiteLink(link: string): string | null {
+  const path = link.replace(/^https?:\/\/[^/]+/i, '');
+  return path.startsWith('/api/') ? path.slice('/api'.length) : null;
 }

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import { formatPrice } from '../lib/catalogueLogic';
 import { colors } from '../theme';
@@ -35,13 +36,14 @@ type Props = { entry: CatalogueEntry; index: number; onPress: () => void };
 
 /** Featured regional / global plan: mesh-gradient card with a large watermark. */
 export default function RegionHighlightCard({ entry, index, onPress }: Props) {
+  const { t, intl } = useI18n();
   const theme = THEMES[entry.slug] ?? FALLBACK_THEMES[index % FALLBACK_THEMES.length];
   const watermark = entry.kind === 'global' ? null : (WATERMARKS[entry.slug] ?? entry.code);
   // SVG ids are global on the web, so each card needs its own.
   const id = entry.slug.replace(/[^a-z0-9]/gi, '');
   const eyebrow = [
-    entry.countryCount ? `${entry.countryCount} countries` : null,
-    entry.kind === 'global' ? 'Global eSIM' : 'Regional eSIM',
+    entry.countryCount ? t.common.countries(entry.countryCount) : null,
+    entry.kind === 'global' ? t.catalogue.globalEsim : t.catalogue.regionalEsim,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -49,7 +51,7 @@ export default function RegionHighlightCard({ entry, index, onPress }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${entry.name}, ${eyebrow}. Explore plans`}
+      accessibilityLabel={t.catalogue.exploreLabel(entry.name, eyebrow)}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -83,11 +85,11 @@ export default function RegionHighlightCard({ entry, index, onPress }: Props) {
       </View>
 
       <View>
-        <Text numberOfLines={1} style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text>
+        <Text numberOfLines={1} style={styles.eyebrow}>{eyebrow.toLocaleUpperCase(intl)}</Text>
         <Text numberOfLines={1} style={styles.name}>{entry.name}</Text>
         <View style={styles.cta}>
           <Text style={styles.ctaLabel}>
-            {entry.priceFrom !== null ? `From ${formatPrice(entry.priceFrom)}` : 'Explore plans'}
+            {entry.priceFrom !== null ? t.common.From(formatPrice(entry.priceFrom)) : t.catalogue.explorePlans}
           </Text>
           <Ionicons name="arrow-forward" size={16} color={colors.white} />
         </View>

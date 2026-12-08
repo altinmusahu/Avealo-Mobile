@@ -2,10 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import DestinationFlag from '../destinations/components/DestinationFlag';
 import { LoadingState, MessageState } from '../destinations/components/StateViews';
 import { daysLabel, formatPrice, kindLabel, planFacts, planSizeLabel } from '../destinations/lib/catalogueLogic';
 import { colors } from '../destinations/theme';
+import PaymentSheet from './components/PaymentSheet';
 import { useCheckoutViewModel } from './viewModels/useCheckoutViewModel';
 
 /** Confirm screen: what you're buying, terms when needed, then pay on Stripe. */
@@ -13,19 +15,20 @@ export default function CheckoutScreen() {
   const { slug, planId } = useLocalSearchParams<{ slug: string; planId: string }>();
   const router = useRouter();
   const vm = useCheckoutViewModel(slug, planId);
+  const { t } = useI18n();
 
   const header = (
     <View style={styles.topBar}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Back"
+        accessibilityLabel={t.common.back}
         hitSlop={10}
         onPress={() => (router.canGoBack() ? router.back() : vm.backToDestination())}
         style={styles.back}
       >
         <Ionicons name="arrow-back" size={21} color={colors.navy} />
       </Pressable>
-      <Text accessibilityRole="header" style={styles.topTitle}>Checkout</Text>
+      <Text accessibilityRole="header" style={styles.topTitle}>{t.checkout.title}</Text>
       <View style={styles.back} />
     </View>
   );
@@ -36,15 +39,15 @@ export default function CheckoutScreen() {
         <StatusBar barStyle="dark-content" />
         {header}
         {vm.loading ? (
-          <LoadingState label="Loading your plan…" />
+          <LoadingState label={t.checkout.loading} />
         ) : vm.loadError ? (
-          <MessageState title="Couldn’t load this plan" body={vm.loadError} actionLabel="Try again" onAction={vm.retry} />
+          <MessageState title={t.checkout.loadFailed} body={vm.loadError} actionLabel={t.common.tryAgain} onAction={vm.retry} />
         ) : (
           <MessageState
             icon="pricetag-outline"
-            title="This plan is no longer available"
-            body="Prices and plans change from time to time. Pick another plan for this destination."
-            actionLabel="See current plans"
+            title={t.checkout.goneTitle}
+            body={t.checkout.goneBody}
+            actionLabel={t.checkout.seeCurrent}
             onAction={vm.backToDestination}
           />
         )}
@@ -53,7 +56,7 @@ export default function CheckoutScreen() {
   }
 
   const { entry, plan } = vm;
-  const facts = planFacts(entry, plan).filter((fact) => fact.value !== null).slice(0, 4);
+  const facts = planFacts(entry, plan, t).filter((fact) => fact.value !== null).slice(0, 4);
 
   return (
     <SafeAreaView style={[styles.screen, Platform.OS === 'web' && styles.webScreen]} edges={['top', 'bottom']}>
@@ -64,14 +67,14 @@ export default function CheckoutScreen() {
           <View style={styles.summaryHead}>
             <DestinationFlag entry={entry} size={46} />
             <View style={styles.summaryText}>
-              <Text style={styles.kind}>{kindLabel(entry)}</Text>
+              <Text style={styles.kind}>{kindLabel(entry, t)}</Text>
               <Text style={styles.destination}>{entry.name}</Text>
             </View>
           </View>
           <View style={styles.planBox}>
             <View>
-              <Text style={styles.planSize}>{planSizeLabel(plan.dataGb)}</Text>
-              <Text style={styles.planDays}>{daysLabel(plan.validityDays)}</Text>
+              <Text style={styles.planSize}>{planSizeLabel(plan.dataGb, t)}</Text>
+              <Text style={styles.planDays}>{daysLabel(plan.validityDays, t)}</Text>
             </View>
             {plan.details?.name ? <Text style={styles.planName}>{plan.details.name}</Text> : null}
           </View>
@@ -88,8 +91,8 @@ export default function CheckoutScreen() {
 
         {vm.needsTerms && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Plan terms</Text>
-            <Text style={styles.muted}>This plan includes a phone number. Please read and accept its terms.</Text>
+            <Text style={styles.cardTitle}>{t.checkout.termsTitle}</Text>
+            <Text style={styles.muted}>{t.checkout.termsBody}</Text>
             {vm.terms.map((term) => (
               <View key={term} style={styles.term}>
                 <Text style={styles.bullet}>•</Text>
@@ -105,7 +108,7 @@ export default function CheckoutScreen() {
               <View style={[styles.checkbox, vm.acceptTerms && styles.checkboxOn, vm.termsError && styles.checkboxError]}>
                 {vm.acceptTerms && <Ionicons name="checkmark" size={16} color={colors.white} />}
               </View>
-              <Text style={styles.acceptText}>I accept the plan terms</Text>
+              <Text style={styles.acceptText}>{t.checkout.acceptTerms}</Text>
             </Pressable>
             {vm.termsError ? <Text style={styles.errorText}>{vm.termsError}</Text> : null}
           </View>
@@ -113,16 +116,21 @@ export default function CheckoutScreen() {
 
         <View style={styles.card}>
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total (US dollars)</Text>
+            <Text style={styles.totalLabel}>{t.checkout.total}</Text>
             <Text style={styles.total}>{formatPrice(plan.price)}</Text>
           </View>
           <View style={styles.secure}>
             <Ionicons name="lock-closed-outline" size={15} color={colors.muted} />
-            <Text style={styles.secureText}>
-              You’ll pay securely on Stripe, then come back here to install your eSIM. We also email it to you.
-            </Text>
+            <Text style={styles.secureText}>{t.checkout.secure}</Text>
           </View>
         </View>
+
+        {vm.info ? (
+          <View style={styles.infoBox} accessibilityLiveRegion="polite">
+            <Ionicons name="information-circle-outline" size={19} color={colors.blue} />
+            <Text style={styles.infoBoxText}>{vm.info}</Text>
+          </View>
+        ) : null}
 
         {vm.error ? (
           <View style={styles.errorBox} accessibilityRole="alert">
@@ -145,11 +153,18 @@ export default function CheckoutScreen() {
           ) : (
             <>
               <Ionicons name="card-outline" size={19} color={colors.white} />
-              <Text style={styles.payLabel}>Pay {formatPrice(plan.price)}</Text>
+              <Text style={styles.payLabel}>{t.checkout.pay(formatPrice(plan.price))}</Text>
             </>
           )}
         </Pressable>
       </View>
+
+      <PaymentSheet
+        url={vm.paymentUrl}
+        onPaid={vm.paymentPaid}
+        onCancelled={vm.paymentCancelled}
+        onDismiss={vm.paymentDismissed}
+      />
     </SafeAreaView>
   );
 }
@@ -199,6 +214,8 @@ const styles = StyleSheet.create({
   secureText: { flex: 1, color: colors.muted, fontSize: 12, lineHeight: 18 },
   errorBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.dangerSoft },
   errorBoxText: { flex: 1, color: colors.danger, fontSize: 14, lineHeight: 20 },
+  infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: '#e9eef6' },
+  infoBoxText: { flex: 1, color: colors.navy, fontSize: 14, lineHeight: 20 },
   footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
   pay: {
     minHeight: 56,

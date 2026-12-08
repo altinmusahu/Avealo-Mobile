@@ -1,5 +1,6 @@
 import { type ComponentRef, useRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import AuthLayout from './components/AuthLayout';
 import { authColors as colors } from './components/authTheme';
 import FormMessage from './components/FormMessage';
@@ -8,23 +9,25 @@ import { CODE_LENGTH, useVerifyEmailViewModel } from './viewModels/useVerifyEmai
 
 export default function VerifyEmailScreen() {
   const vm = useVerifyEmailViewModel();
+  const { t } = useI18n();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const digits = Array.from({ length: CODE_LENGTH }, (_, i) => vm.code[i] ?? '');
 
   return (
     <AuthLayout
       hideBack
-      title="Check your email"
+      title={t.auth.verify.title}
       subtitle={
         <>
-          We sent a {CODE_LENGTH}-digit code to{' '}
-          <Text style={styles.email}>{vm.email}</Text>. Enter it below to verify your account.
+          {t.auth.verify.subtitleBefore(CODE_LENGTH)}
+          <Text style={styles.email}>{vm.email}</Text>
+          {t.auth.verify.subtitleAfter}
         </>
       }
     >
       {/* One hidden input drives the six boxes, so paste and SMS/email autofill work. */}
       <Pressable
-        accessibilityLabel={`Verification code, ${vm.code.length} of ${CODE_LENGTH} digits entered`}
+        accessibilityLabel={t.auth.verify.codeLabel(vm.code.length, CODE_LENGTH)}
         onPress={() => input.current?.focus()}
         style={styles.codeRow}
       >
@@ -59,7 +62,7 @@ export default function VerifyEmailScreen() {
         <FormMessage message={vm.error} />
         <FormMessage message={vm.notice} tone="success" />
         <PrimaryButton
-          label="Verify email"
+          label={t.auth.verify.submit}
           onPress={vm.verify}
           loading={vm.isVerifying}
           disabled={vm.code.length !== CODE_LENGTH}
@@ -72,19 +75,19 @@ export default function VerifyEmailScreen() {
           hitSlop={8}
         >
           <Text style={styles.linkRow}>
-            Didn’t get it?{' '}
+            {t.auth.verify.didntGetIt}
             <Text style={vm.resendInSeconds > 0 || vm.isResending ? styles.linkMuted : styles.link}>
               {vm.isResending
-                ? 'Sending…'
+                ? t.auth.verify.sending
                 : vm.resendInSeconds > 0
-                  ? `Resend in ${vm.resendInSeconds}s`
-                  : 'Resend code'}
+                  ? t.auth.verify.resendIn(vm.resendInSeconds)
+                  : t.auth.verify.resend}
             </Text>
           </Text>
         </Pressable>
 
         <Pressable accessibilityRole="button" onPress={vm.useAnotherEmail} hitSlop={8}>
-          <Text style={[styles.linkRow, styles.link]}>Use a different email</Text>
+          <Text style={[styles.linkRow, styles.link]}>{t.auth.verify.differentEmail}</Text>
         </Pressable>
       </View>
     </AuthLayout>

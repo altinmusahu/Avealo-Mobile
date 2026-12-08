@@ -1,15 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps, ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { useI18n } from '@/i18n';
 import { authColors as colors } from './authTheme';
 
 type Props = TextInputProps & {
   label: string;
-  icon: ComponentProps<typeof Ionicons>['name'];
+  /** Leading icon; left out where two fields share a row and space is short. */
+  icon?: ComponentProps<typeof Ionicons>['name'];
   error?: string;
   /** Adds a show / hide toggle for password fields. */
   passwordVisible?: boolean;
   onTogglePasswordVisible?: () => void;
+  /** Tighter spacing, for two fields side by side. */
+  compact?: boolean;
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
@@ -19,16 +23,18 @@ export default function AuthTextField({
   error,
   passwordVisible,
   onTogglePasswordVisible,
+  compact,
   ref,
   ...inputProps
 }: Props) {
+  const { t } = useI18n();
   const isPassword = onTogglePasswordVisible !== undefined;
 
   return (
     <View>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputWrap, error && styles.inputWrapError]}>
-        <Ionicons name={icon} size={20} color={error ? colors.danger : colors.muted} />
+      <View style={[styles.inputWrap, compact && styles.inputWrapCompact, error && styles.inputWrapError]}>
+        {icon ? <Ionicons name={icon} size={20} color={error ? colors.danger : colors.muted} /> : null}
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -40,7 +46,7 @@ export default function AuthTextField({
         {isPassword && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+            accessibilityLabel={passwordVisible ? t.auth.hidePassword : t.auth.showPassword}
             onPress={onTogglePasswordVisible}
             hitSlop={8}
           >
@@ -72,6 +78,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
   },
+  inputWrapCompact: { gap: 10, paddingHorizontal: 14 },
   inputWrapError: { borderColor: colors.danger },
   input: { flex: 1, color: colors.navy, fontSize: 16, paddingVertical: 14 },
   error: { color: colors.danger, fontSize: 13, lineHeight: 18, marginTop: 8 },

@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import { formatPrice } from '../lib/catalogueLogic';
 import { colors } from '../theme';
@@ -10,6 +11,7 @@ type Props = { entry: CatalogueEntry; onPress: () => void; width?: number };
 
 /** Popular destination: tall photo card with the flag and name over a shade. */
 export default function PhotoCard({ entry, onPress, width = 148 }: Props) {
+  const { t } = useI18n();
   return (
     <Pressable
       accessibilityRole="button"
@@ -23,7 +25,7 @@ export default function PhotoCard({ entry, onPress, width = 148 }: Props) {
       <View>
         <Text numberOfLines={1} style={styles.name}>{entry.name}</Text>
         {entry.priceFrom !== null && (
-          <Text style={styles.price}>from {formatPrice(entry.priceFrom)}</Text>
+          <Text style={styles.price}>{t.common.from(formatPrice(entry.priceFrom))}</Text>
         )}
       </View>
     </Pressable>

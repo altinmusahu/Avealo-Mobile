@@ -1,74 +1,89 @@
-import * as Sharing from 'expo-sharing';
-import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
-import { ApiError } from '@/services/api/apiClient';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { accountService } from '@/services/account/accountService';
 import type { OrderSummary } from '@/services/account/accountTypes';
+import type { PageMeta } from '@/services/api/apiClient';
 import { errorMessage } from '../../destinations/viewModels/useCatalogue';
-import { useNotice } from '../components/Notice';
-import { openSite, SITE_LINKS } from '../lib/accountLogic';
+import { useOrderAccess } from '../lib/orderAccess';
 
-const ORDER_LIMIT = 20;
+/** Appends a page, skipping orders already shown (pages shift when a new order arrives). */
+function append(current: OrderSummary[], next: OrderSummary[]) {
+  const seen = new Set(current.map((order) => order.id));
+  return [...current, ...next.filter((order) => !seen.has(order.id))];
+}
 
+/** Account → Orders: the customer's orders, newest first, a page at a time. */
 export function useOrdersViewModel() {
+  const router = useRouter();
+  const access = useOrderAccess('/account/orders');
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
+  const [meta, setMeta] = useState<PageMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** GET /users/me/orders/ isn't on the backend yet. */
-  const [unavailable, setUnavailable] = useState(false);
+  /** 403: the server wants a verified email first. */
+  const [unverified, setUnverified] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [downloading, setDownloading] = useState<string | null>(null);
-  const { notice, show } = useNotice();
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  /** Bumped by every first-page load, so a slower older response can't overwrite a newer one. */
+  const generation = useRef(0);
+  const moreInFlight = useRef(false);
 
-  function load() {
+  function loadFirstPage() {
+    const current = ++generation.current;
+    const stale = () => current !== generation.current;
     return accountService
-      .getOrders(ORDER_LIMIT)
+      .listOrders(1)
       .then(
-        (list) => {
-          setOrders(list);
+        (page) => {
+          if (stale()) return;
+          setOrders(page.items);
+          setMeta(page);
           setError(null);
-          setUnavailable(false);
+          setUnverified(false);
+          setMoreFailed(false);
         },
         (err) => {
-          if (err instanceof ApiError && err.isMissingEndpoint) setUnavailable(true);
-          else setError(errorMessage(err));
+          if (stale()) return;
+          const problem = access.handle(err);
+          if (problem === 'unverified') setUnverified(true);
+          else if (problem === null) setError(errorMessage(err));
         },
       )
       .finally(() => {
+        if (stale()) return;
         setLoading(false);
         setRefreshing(false);
       });
   }
 
   useEffect(() => {
-    load();
+    loadFirstPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function downloadInvoice(order: OrderSummary) {
-    if (downloading) return;
-    setDownloading(order.id);
+  const hasMore = meta !== null && meta.page * meta.pageSize < meta.total;
+
+  /** Next page. After a failure only an explicit retry tries again, not every scroll. */
+  async function loadMore(retrying = false) {
+    if (!meta || !hasMore || moreInFlight.current || (moreFailed && !retrying)) return;
+    moreInFlight.current = true;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    const current = generation.current;
     try {
-      const uri = await accountService.downloadInvoice(order.id, order.orderNumber);
-      if (!uri) {
-        show('Invoice downloaded');
-      } else if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          UTI: 'com.adobe.pdf',
-          dialogTitle: `Invoice ${order.orderNumber}`,
-        });
-      } else {
-        show('Sharing isn’t available on this device.', 'error');
-      }
+      const page = await accountService.listOrders(meta.page + 1, meta.pageSize);
+      if (current !== generation.current) return;
+      setOrders((shown) => append(shown ?? [], page.items));
+      setMeta(page);
     } catch (err) {
-      show(
-        err instanceof ApiError && err.status === 404
-          ? 'The invoice isn’t available for this order yet.'
-          : errorMessage(err),
-        'error',
-      );
+      if (current !== generation.current) return;
+      const problem = access.handle(err);
+      if (problem === 'unverified') setUnverified(true);
+      else if (problem === null) setMoreFailed(true);
     } finally {
-      setDownloading(null);
+      moreInFlight.current = false;
+      setLoadingMore(false);
     }
   }
 
@@ -76,20 +91,24 @@ export function useOrdersViewModel() {
     orders,
     loading: loading && orders === null,
     error: orders ? null : error,
-    unavailable,
+    unverified,
     refreshing,
-    downloading,
-    notice,
-    invoiceLabel: Platform.OS === 'web' ? 'Download invoice' : 'Invoice',
+    hasMore,
+    loadingMore,
+    moreFailed,
     refresh: () => {
       setRefreshing(true);
-      load();
+      loadFirstPage();
     },
     retry: () => {
       setLoading(true);
-      load();
+      setError(null);
+      loadFirstPage();
     },
-    downloadInvoice,
-    openOnWeb: () => openSite(SITE_LINKS.esimsOnWeb),
+    loadMore: () => loadMore(),
+    retryMore: () => loadMore(true),
+    openOrder: (order: OrderSummary) => router.push({ pathname: '/order/[id]', params: { id: order.id } }),
+    browse: () => router.replace('/destinations'),
+    verifyEmail: access.verifyEmail,
   };
 }

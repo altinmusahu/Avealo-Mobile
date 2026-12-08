@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import { formatPrice, kindLabel } from '../lib/catalogueLogic';
 import { colors } from '../theme';
@@ -9,30 +10,31 @@ type Props = { entry: CatalogueEntry; onPress: () => void };
 
 /** Regional or global plan: navy card with tag, country count and a preview of covered countries. */
 export default function RegionalCard({ entry, onPress }: Props) {
+  const { t } = useI18n();
   const covered = entry.coverage?.filter((country) => country.status === 'covered') ?? [];
   const preview = covered.slice(0, 4).map((country) => country.name).join(', ');
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${entry.name} ${kindLabel(entry)}`}
+      accessibilityLabel={`${entry.name} ${kindLabel(entry, t)}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.top}>
         <DestinationFlag entry={entry} size={34} />
-        <Text style={styles.tag}>{entry.tagline ?? kindLabel(entry)}</Text>
+        <Text style={styles.tag}>{entry.tagline ?? kindLabel(entry, t)}</Text>
       </View>
       <Text numberOfLines={1} style={styles.name}>{entry.name}</Text>
-      {entry.countryCount ? <Text style={styles.meta}>{entry.countryCount} countries</Text> : null}
+      {entry.countryCount ? <Text style={styles.meta}>{t.common.countries(entry.countryCount)}</Text> : null}
       {preview ? (
         <Text numberOfLines={1} style={styles.preview}>
-          Includes {preview}{covered.length > 4 ? '…' : ''}
+          {t.catalogue.includes(`${preview}${covered.length > 4 ? '…' : ''}`)}
         </Text>
       ) : null}
       <View style={styles.foot}>
         <Text style={styles.price}>
-          {entry.priceFrom !== null ? `from ${formatPrice(entry.priceFrom)}` : 'See plans'}
+          {entry.priceFrom !== null ? t.common.from(formatPrice(entry.priceFrom)) : t.catalogue.seePlans}
         </Text>
         <View style={styles.arrow}>
           <Ionicons name="arrow-forward" size={16} color={colors.navy} />

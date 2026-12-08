@@ -29,8 +29,8 @@ export function useDestinationsViewModel({ initialQuery = '', initialKind = 'all
   const { entries } = catalogue;
   const priced = hasPrices(entries);
   // "Lowest price" only makes sense when the backend sends prices.
-  const sorts = priced ? SORTS : SORTS.filter((option) => option.id !== 'price');
-  const activeSort = sorts.some((option) => option.id === sort) ? sort : 'popular';
+  const sorts = priced ? SORTS : SORTS.filter((id) => id !== 'price');
+  const activeSort = sorts.includes(sort) ? sort : 'popular';
 
   const matches = sortEntries(
     entries.filter((entry) => inRegion(entry, region) && inKind(entry, kind) && matchesQuery(entry, query)),

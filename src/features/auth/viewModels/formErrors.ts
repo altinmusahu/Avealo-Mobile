@@ -1,4 +1,5 @@
-import { ApiError, NETWORK_ERROR_MESSAGE } from '@/services/api/apiClient';
+import { ApiError } from '@/services/api/apiClient';
+import { errorMessage } from '../../destinations/viewModels/useCatalogue';
 
 export type FormErrors<Field extends string> = {
   /** Message shown above the submit button. */
@@ -16,7 +17,7 @@ export function toFormErrors<Field extends string>(
 ): FormErrors<Field> {
   if (!(error instanceof ApiError)) {
     console.warn(error);
-    return { form: NETWORK_ERROR_MESSAGE, fields: {} };
+    return { form: errorMessage(error), fields: {} };
   }
 
   const result: FormErrors<Field> = { fields: {} };
@@ -28,10 +29,7 @@ export function toFormErrors<Field extends string>(
   // Validation errors are explained per field; everything else goes on top.
   const hasFieldMessages = Object.keys(result.fields).length > 0;
   if (!hasFieldMessages) {
-    result.form =
-      error.status === 429
-        ? 'Too many attempts. Please wait a moment and try again.'
-        : error.message;
+    result.form = errorMessage(error);
   }
   return result;
 }

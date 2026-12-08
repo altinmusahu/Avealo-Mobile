@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useI18n } from '@/i18n';
+import { ApiError } from '@/services/api/apiClient';
 import { authService } from '@/services/auth/authService';
 import { useSession } from '@/state/session';
 import { EMAIL_PATTERN, toFormErrors, type FormErrors } from './formErrors';
@@ -8,6 +10,7 @@ const FIELDS: readonly Field[] = ['email', 'password'];
 
 export function useLoginViewModel() {
   const { startSession } = useSession();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -16,8 +19,8 @@ export function useLoginViewModel() {
 
   function validate(): FormErrors<Field> {
     const fields: FormErrors<Field>['fields'] = {};
-    if (!EMAIL_PATTERN.test(email.trim())) fields.email = 'Enter a valid email address';
-    if (!password) fields.password = 'Enter your password';
+    if (!EMAIL_PATTERN.test(email.trim())) fields.email = t.auth.invalidEmail;
+    if (!password) fields.password = t.auth.login.enterPassword;
     return { fields };
   }
 
@@ -34,7 +37,12 @@ export function useLoginViewModel() {
       // The root layout navigates to home (or email verification) from here.
       startSession(session);
     } catch (error) {
-      setErrors(toFormErrors(error, FIELDS));
+      // The server's "Invalid email or password" is English; say it in the app's language.
+      setErrors(
+        error instanceof ApiError && error.status === 401
+          ? { form: t.auth.login.invalidCredentials, fields: {} }
+          : toFormErrors(error, FIELDS),
+      );
       setIsSubmitting(false);
     }
   }

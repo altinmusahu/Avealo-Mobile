@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import type { EsimSummary } from '@/services/account/accountTypes';
 import { colors } from '../../destinations/theme';
 import { formatData, remainingShare, TONES } from '../lib/esimFormat';
@@ -15,23 +16,24 @@ export function StatusBadge({ label, tone }: { label: string; tone: keyof typeof
 
 /** Data left bar; unlimited plans show a label instead. */
 export function UsageBar({ esim }: { esim: Pick<EsimSummary, 'dataTotalMb' | 'dataUsedMb'> }) {
+  const { t } = useI18n();
   const share = remainingShare(esim);
   if (share === null) {
-    return <Text style={styles.usageLabel}>Unlimited data · {formatData(esim.dataUsedMb)} used</Text>;
+    return <Text style={styles.usageLabel}>{t.esims.unlimitedUsed(formatData(esim.dataUsedMb))}</Text>;
   }
   const percent = Math.round(share * 100);
   return (
     <View style={styles.usage}>
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel="Data remaining"
+        accessibilityLabel={t.esims.dataRemaining}
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         style={styles.track}
       >
         <View style={[styles.fill, { width: `${percent}%` }]} />
       </View>
       <Text style={styles.usageLabel}>
-        {formatData(Math.max(0, esim.dataTotalMb! - esim.dataUsedMb))} of {formatData(esim.dataTotalMb!)} left
+        {t.esims.left(formatData(Math.max(0, esim.dataTotalMb! - esim.dataUsedMb)), formatData(esim.dataTotalMb!))}
       </Text>
     </View>
   );

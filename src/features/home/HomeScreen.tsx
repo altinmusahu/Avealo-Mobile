@@ -9,6 +9,7 @@ import PhotoCard from '../destinations/components/PhotoCard';
 import RegionalCard from '../destinations/components/RegionalCard';
 import { LoadingState, MessageState, PreviewBanner } from '../destinations/components/StateViews';
 import BottomNavigation from '../navigation/BottomNavigation';
+import { useI18n } from '@/i18n';
 import Logo from '../welcome/Logo';
 import { HOME_CATEGORIES, useHomeViewModel } from './viewModels/useHomeViewModel';
 
@@ -32,7 +33,7 @@ function showMessage(title: string, message: string) {
 
 export default function HomeScreen() {
   const vm = useHomeViewModel();
-  const categoryLabel = HOME_CATEGORIES.find((item) => item.id === vm.category)?.label ?? '';
+  const { t } = useI18n();
 
   return (
     <View style={[styles.screen, Platform.OS === 'web' && styles.webScreen]}>
@@ -60,25 +61,25 @@ export default function HomeScreen() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Notifications"
+                  accessibilityLabel={t.home.notifications}
                   hitSlop={8}
-                  onPress={() => showMessage('Notifications', 'You have no new notifications.')}
+                  onPress={() => showMessage(t.home.notifications, t.home.noNotifications)}
                   style={styles.notification}
                 >
                   <Ionicons name="notifications-outline" size={23} color={colors.white} />
                 </Pressable>
               </View>
               <Text accessibilityRole="header" style={styles.headline}>
-                Where to <Text style={styles.accent}>next?</Text>
+                {t.home.headlineStart}<Text style={styles.accent}>{t.home.headlineAccent}</Text>
               </Text>
-              <Text style={styles.tagline}>Travel eSIMs for your next adventure.</Text>
+              <Text style={styles.tagline}>{t.home.tagline}</Text>
               <View style={styles.search}>
                 <Ionicons name="search-outline" size={20} color={colors.blue} />
                 <TextInput
                   style={styles.searchInput}
-                  accessibilityLabel="Search destinations"
+                  accessibilityLabel={t.home.searchLabel}
                   autoCorrect={false}
-                  placeholder="Where are you travelling?"
+                  placeholder={t.home.searchPlaceholder}
                   placeholderTextColor={colors.muted}
                   value={vm.query}
                   onChangeText={vm.setQuery}
@@ -86,21 +87,21 @@ export default function HomeScreen() {
                   returnKeyType="search"
                 />
                 {!!vm.query && (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => vm.setQuery('')}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t.home.clearSearch} hitSlop={8} onPress={() => vm.setQuery('')}>
                     <Ionicons name="close-circle" size={20} color={colors.muted} />
                   </Pressable>
                 )}
               </View>
               <View style={styles.segments} accessibilityRole="tablist">
-                {HOME_CATEGORIES.map((item) => (
+                {HOME_CATEGORIES.map((id) => (
                   <Pressable
-                    key={item.id}
+                    key={id}
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: vm.category === item.id }}
-                    onPress={() => vm.setCategory(item.id)}
-                    style={[styles.segment, vm.category === item.id && styles.selectedSegment]}
+                    accessibilityState={{ selected: vm.category === id }}
+                    onPress={() => vm.setCategory(id)}
+                    style={[styles.segment, vm.category === id && styles.selectedSegment]}
                   >
-                    <Text style={[styles.segmentLabel, vm.category === item.id && styles.selectedLabel]}>{item.label}</Text>
+                    <Text style={[styles.segmentLabel, vm.category === id && styles.selectedLabel]}>{t.home.categories[id]}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -115,12 +116,12 @@ export default function HomeScreen() {
             {vm.loading ? (
               <LoadingState />
             ) : vm.error ? (
-              <MessageState title="Couldn’t load destinations" body={vm.error} actionLabel="Try again" onAction={vm.retry} />
+              <MessageState title={t.catalogue.loadFailed} body={vm.error} actionLabel={t.common.tryAgain} onAction={vm.retry} />
             ) : vm.unavailable ? (
-              <MessageState title="The eSIM catalogue is temporarily unavailable" body="Pull down to try again." />
+              <MessageState title={t.catalogue.unavailable} body={t.catalogue.pullToRetry} />
             ) : vm.searching ? (
               <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>Results</Text>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>{t.home.results}</Text>
                 {vm.results.length ? (
                   <View style={styles.list}>
                     {vm.results.map((entry) => (
@@ -128,11 +129,11 @@ export default function HomeScreen() {
                     ))}
                   </View>
                 ) : (
-                  <Text style={styles.empty}>No {categoryLabel.toLowerCase()} plans match “{vm.query.trim()}”.</Text>
+                  <Text style={styles.empty}>{t.home.noMatches(vm.query.trim())}</Text>
                 )}
                 <Pressable accessibilityRole="button" onPress={vm.searchAll} hitSlop={8}>
                   <Text style={styles.seeAll}>
-                    {vm.moreResults > 0 ? `See all ${vm.results.length + vm.moreResults} results` : 'Search all destinations'}
+                    {vm.moreResults > 0 ? t.home.seeAllResults(vm.results.length + vm.moreResults) : t.home.searchAll}
                   </Text>
                 </Pressable>
               </View>
@@ -140,7 +141,7 @@ export default function HomeScreen() {
               <>
                 {vm.popular.length > 0 && (
                   <View style={styles.section}>
-                    <SectionHeading title="Popular destinations" onSeeAll={vm.seeAll} />
+                    <SectionHeading title={t.home.popular} onSeeAll={vm.seeAll} />
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -156,7 +157,7 @@ export default function HomeScreen() {
 
                 <View style={styles.section}>
                   <SectionHeading
-                    title={vm.category === 'country' ? 'Top countries' : `${categoryLabel} eSIMs`}
+                    title={vm.category === 'country' ? t.home.topCountries : t.home.categoryTitle[vm.category]}
                     onSeeAll={vm.seeAll}
                   />
                   {vm.list.length ? (
@@ -170,7 +171,7 @@ export default function HomeScreen() {
                       )}
                     </View>
                   ) : (
-                    <Text style={styles.empty}>No {categoryLabel.toLowerCase()} plans available right now.</Text>
+                    <Text style={styles.empty}>{t.home.noneAvailable}</Text>
                   )}
                 </View>
               </>
@@ -184,11 +185,12 @@ export default function HomeScreen() {
 }
 
 function SectionHeading({ title, onSeeAll }: { title: string; onSeeAll: () => void }) {
+  const { t } = useI18n();
   return (
     <View style={styles.sectionHeading}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`See all: ${title}`} hitSlop={8} onPress={onSeeAll}>
-        <Text style={styles.seeAll}>See all</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={t.home.seeAllLabel(title)} hitSlop={8} onPress={onSeeAll}>
+        <Text style={styles.seeAll}>{t.home.seeAll}</Text>
       </Pressable>
     </View>
   );

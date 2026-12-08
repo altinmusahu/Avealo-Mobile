@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 
 const colors = {
   muted: '#66708f',
@@ -12,11 +13,11 @@ const colors = {
 
 type Tab = 'home' | 'explore' | 'esims' | 'account';
 
-const tabs: { id: Tab; label: string; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
-  { id: 'home', label: 'Home', icon: 'home-outline' },
-  { id: 'explore', label: 'Explore', icon: 'compass-outline' },
-  { id: 'esims', label: 'My eSIMs', icon: 'phone-portrait-outline' },
-  { id: 'account', label: 'Account', icon: 'person-outline' },
+const tabs: { id: Tab; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
+  { id: 'home', icon: 'home-outline' },
+  { id: 'explore', icon: 'compass-outline' },
+  { id: 'esims', icon: 'phone-portrait-outline' },
+  { id: 'account', icon: 'person-outline' },
 ];
 
 type BottomNavigationProps = {
@@ -25,6 +26,7 @@ type BottomNavigationProps = {
 
 export default function BottomNavigation({ activeTab }: BottomNavigationProps) {
   const router = useRouter();
+  const { t } = useI18n();
 
   function navigate(tab: Tab) {
     if (tab === activeTab) return;
@@ -48,7 +50,8 @@ export default function BottomNavigation({ activeTab }: BottomNavigationProps) {
   return (
     <SafeAreaView style={styles.footer} edges={['bottom', 'left', 'right']}>
       <View style={styles.tabBar}>
-        {tabs.map(({ id, label, icon }) => {
+        {tabs.map(({ id, icon }) => {
+          const label = t.tabs[id];
           const isActive = id === activeTab;
           return (
             <Pressable

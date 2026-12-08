@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import Logo from '../../welcome/Logo';
 import { authColors as colors } from './authTheme';
 
@@ -17,6 +18,7 @@ type Props = {
 /** Top bar with logo, scrollable keyboard-aware body, title and subtitle. */
 export default function AuthLayout({ title, subtitle, hideBack, children }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const canGoBack = !hideBack && router.canGoBack();
 
   return (
@@ -26,7 +28,7 @@ export default function AuthLayout({ title, subtitle, hideBack, children }: Prop
         {canGoBack ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t.common.back}
             onPress={() => router.back()}
             hitSlop={12}
             style={styles.backButton}

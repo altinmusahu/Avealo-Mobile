@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentRef, useRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { useI18n } from '@/i18n';
 import { colors } from '../destinations/theme';
 import AccountScaffold from './components/AccountScaffold';
 import Avatar from './components/Avatar';
@@ -9,6 +10,7 @@ import { useEditProfileViewModel } from './viewModels/useEditProfileViewModel';
 
 export default function EditProfileScreen() {
   const vm = useEditProfileViewModel();
+  const { t } = useI18n();
   const lastName = useRef<ComponentRef<typeof TextInput>>(null);
   const phone = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -16,29 +18,21 @@ export default function EditProfileScreen() {
 
   return (
     <AccountScaffold
-      title="Personal details"
+      title={t.profile.title}
       notice={vm.notice}
-      footer={
+      headerRight={
         vm.dirty ? (
-          <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={vm.discard}
-              disabled={vm.saving}
-              style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
-            >
-              <Text style={styles.secondaryLabel}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ busy: vm.saving, disabled: vm.saving }}
-              onPress={vm.save}
-              disabled={vm.saving}
-              style={({ pressed }) => [styles.button, styles.primary, pressed && styles.pressed]}
-            >
-              {vm.saving ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryLabel}>Save changes</Text>}
-            </Pressable>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.profile.saveChanges}
+            accessibilityState={{ busy: vm.saving, disabled: vm.saving }}
+            hitSlop={8}
+            onPress={vm.save}
+            disabled={vm.saving}
+            style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
+          >
+            {vm.saving ? <ActivityIndicator color={colors.white} size="small" /> : <Text style={styles.saveLabel}>{t.profile.save}</Text>}
+          </Pressable>
         ) : null
       }
     >
@@ -46,26 +40,25 @@ export default function EditProfileScreen() {
         <View>
           <Avatar user={vm.user} size={96} />
           {vm.photoBusy && (
-            <View style={styles.photoBusy} accessibilityLabel="Updating profile photo">
+            <View style={styles.photoBusy} accessibilityLabel={t.profile.updatingPhoto}>
               <ActivityIndicator color={colors.white} />
             </View>
           )}
         </View>
         <View style={styles.photoActions}>
-          <PhotoButton icon="images-outline" label="Choose photo" onPress={vm.choosePhoto} disabled={vm.photoBusy} />
+          <PhotoButton icon="images-outline" label={t.profile.choosePhoto} onPress={vm.choosePhoto} disabled={vm.photoBusy} />
           {Platform.OS !== 'web' && (
-            <PhotoButton icon="camera-outline" label="Take photo" onPress={vm.takePhoto} disabled={vm.photoBusy} />
+            <PhotoButton icon="camera-outline" label={t.profile.takePhoto} onPress={vm.takePhoto} disabled={vm.photoBusy} />
           )}
           {vm.canRemovePhoto && (
-            <PhotoButton icon="trash-outline" label="Remove" onPress={vm.removePhoto} disabled={vm.photoBusy} danger />
+            <PhotoButton icon="trash-outline" label={t.profile.remove} onPress={vm.removePhoto} disabled={vm.photoBusy} danger />
           )}
         </View>
-        <Text style={styles.hint}>JPEG, PNG or WebP. We crop it to a square.</Text>
       </View>
 
       <View style={styles.form}>
         <Field
-          label="First name"
+          label={t.profile.firstName}
           value={vm.fields.firstName}
           onChangeText={vm.setFirstName}
           error={vm.errors.firstName}
@@ -79,7 +72,7 @@ export default function EditProfileScreen() {
         />
         <Field
           ref={lastName}
-          label="Last name"
+          label={t.profile.lastName}
           value={vm.fields.lastName}
           onChangeText={vm.setLastName}
           error={vm.errors.lastName}
@@ -92,16 +85,16 @@ export default function EditProfileScreen() {
           onSubmitEditing={() => phone.current?.focus()}
         />
         <View>
-          <Text style={styles.label}>Email</Text>
-          <View style={[styles.input, styles.readOnly]} accessible accessibilityLabel={`Email, ${vm.user.email}, can’t be changed`}>
+          <Text style={styles.label}>{t.profile.email}</Text>
+          <View style={[styles.input, styles.readOnly]} accessible accessibilityLabel={t.profile.emailLocked(vm.user.email)}>
             <Text style={styles.readOnlyText} numberOfLines={1}>{vm.user.email}</Text>
             <Ionicons name="lock-closed-outline" size={16} color={colors.faint} />
           </View>
-          <Text style={styles.help}>Your email is how you sign in, so it can’t be changed here.</Text>
+          <Text style={styles.help}>{t.profile.emailHelp}</Text>
         </View>
         <Field
           ref={phone}
-          label="Phone number"
+          label={t.profile.phone}
           placeholder="+41 79 123 45 67"
           value={vm.fields.phoneNumber}
           onChangeText={vm.setPhoneNumber}
@@ -112,7 +105,7 @@ export default function EditProfileScreen() {
           maxLength={PHONE_MAX}
           returnKeyType="done"
           onSubmitEditing={vm.save}
-          help="Optional. Include your country code."
+          help={t.profile.phoneHelp}
         />
         {vm.errors.form ? (
           <View style={styles.formError} accessibilityRole="alert">
@@ -214,12 +207,16 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 13, lineHeight: 18, marginTop: 6 },
   formError: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 14, backgroundColor: colors.dangerSoft },
   formErrorText: { flex: 1, color: colors.danger, fontSize: 14, lineHeight: 19 },
-  actions: { flexDirection: 'row', gap: 10 },
-  button: { flex: 1, minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  primary: { backgroundColor: colors.blue },
-  secondary: { backgroundColor: colors.chip },
-  primaryLabel: { color: colors.white, fontSize: 15, fontWeight: '700' },
-  secondaryLabel: { color: colors.navy, fontSize: 15, fontWeight: '700' },
+  saveButton: {
+    minWidth: 64,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.blue,
+  },
+  saveLabel: { color: colors.white, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
 });

@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
+import { getMessages, useI18n } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
 import { accountService, PROFILE_PHOTO_MAX_BYTES } from '@/services/account/accountService';
 import type { UpdateProfileRequest } from '@/services/account/accountTypes';
@@ -17,9 +18,10 @@ const UPLOADED_PHOTO = '/api/users/me/photo/';
 const PHOTO_SIDE = 1024;
 
 function photoError(err: unknown) {
+  const t = getMessages().profile;
   if (err instanceof ApiError) {
-    if (err.code === 'PHOTO_TOO_LARGE' || err.status === 413) return 'Choose an image up to 5 MB.';
-    if (err.status === 403) return 'Verify your email address before adding a profile photo.';
+    if (err.code === 'PHOTO_TOO_LARGE' || err.status === 413) return t.photoTooLarge;
+    if (err.status === 403) return t.verifyForPhoto;
     return err.message;
   }
   return errorMessage(err);
@@ -27,6 +29,7 @@ function photoError(err: unknown) {
 
 export function useEditProfileViewModel() {
   const { user, updateUser } = useSession();
+  const { t } = useI18n();
   const saved: Fields = user
     ? { ...nameParts(user), phoneNumber: user.phoneNumber ?? '' }
     : { firstName: '', lastName: '', phoneNumber: '' };
@@ -48,7 +51,7 @@ export function useEditProfileViewModel() {
 
   async function save() {
     if (saving || (!nameChanged && !phoneChanged)) return;
-    const local = validateProfile(fields);
+    const local = validateProfile(fields, t);
     setErrors(local);
     if (Object.keys(local).length) return;
 
@@ -60,7 +63,7 @@ export function useEditProfileViewModel() {
     try {
       updateUser(await accountService.updateProfile(body));
       setDraft(null);
-      show('Profile saved');
+      show(t.profile.saved);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
         const fe = err.fieldErrors;
@@ -83,7 +86,7 @@ export function useEditProfileViewModel() {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          show('Allow camera access in Settings to take a photo.', 'error');
+          show(t.profile.cameraPermission, 'error');
           return;
         }
       }
@@ -119,12 +122,12 @@ export function useEditProfileViewModel() {
 
       const blob = await (await fetch(output.uri)).blob();
       if (blob.size > PROFILE_PHOTO_MAX_BYTES) {
-        show('Choose an image up to 5 MB.', 'error');
+        show(t.profile.photoTooLarge, 'error');
         return;
       }
       const { image: url } = await accountService.uploadPhoto(blob, 'image/jpeg');
       updateUser({ ...user, image: url });
-      show('Profile photo updated');
+      show(t.profile.photoUpdated);
     } catch (err) {
       show(photoError(err), 'error');
     } finally {
@@ -135,9 +138,9 @@ export function useEditProfileViewModel() {
   async function removePhoto() {
     if (photoBusy || !user) return;
     const ok = await confirmAction({
-      title: 'Remove profile photo?',
-      message: 'Your initials will be shown instead.',
-      confirmLabel: 'Remove',
+      title: t.profile.removePhotoTitle,
+      message: t.profile.removePhotoMessage,
+      confirmLabel: t.profile.remove,
       destructive: true,
     });
     if (!ok) return;
@@ -145,7 +148,7 @@ export function useEditProfileViewModel() {
     try {
       await accountService.removePhoto();
       updateUser({ ...user, image: null });
-      show('Profile photo removed');
+      show(t.profile.photoRemoved);
     } catch (err) {
       show(photoError(err), 'error');
     } finally {

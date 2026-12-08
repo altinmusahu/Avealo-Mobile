@@ -4,51 +4,28 @@ import * as WebBrowser from 'expo-web-browser';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { SITE_URL } from '@/config/env';
+import { siteUrl, useI18n } from '@/i18n';
 import { colors } from '../destinations/theme';
 import InstallBlock from './components/InstallBlock';
 import { formatMoney } from './lib/esimInstall';
 import { useOrderStatusViewModel, type OrderPhase } from './viewModels/useOrderStatusViewModel';
 
-const openHelp = () => WebBrowser.openBrowserAsync(`${SITE_URL}/faq/?article=qr-wont-scan`);
-const openSupport = () => WebBrowser.openBrowserAsync(`${SITE_URL}/contact/?topic=billing`);
+const openHelp = () => WebBrowser.openBrowserAsync(siteUrl('/faq/?article=qr-wont-scan'));
+const openSupport = () => WebBrowser.openBrowserAsync(siteUrl('/contact/?topic=billing'));
 
 type Tone = 'progress' | 'ok' | 'warn' | 'error';
 
-const COPY: Record<OrderPhase, { tone: Tone; title: string; body: string }> = {
-  checking: { tone: 'progress', title: 'Confirming your payment…', body: 'This only takes a moment.' },
-  unconfirmable: {
-    tone: 'warn',
-    title: 'We’ll email you your eSIM',
-    body: 'The app can’t confirm orders yet. If you completed the payment, your eSIM and invoice are on their way to your email and will appear in My eSIMs.',
-  },
-  unpaid: {
-    tone: 'warn',
-    title: 'Your payment hasn’t gone through',
-    body: 'You haven’t been charged. You can try again whenever you’re ready.',
-  },
-  preparing: {
-    tone: 'progress',
-    title: 'Preparing your eSIM…',
-    body: 'Payment received. Our network partner is creating your eSIM, which usually takes a few seconds and at busy times a few minutes. This screen updates by itself.',
-  },
-  slow: {
-    tone: 'warn',
-    title: 'It’s taking longer than usual',
-    body: 'Your payment is safe. We’ll email you the moment your eSIM is ready, and it will appear in My eSIMs.',
-  },
-  ready: { tone: 'ok', title: 'You’re all set!', body: 'Payment received and your eSIM is ready. We’ve also emailed it to you.' },
-  failed: {
-    tone: 'error',
-    title: 'We couldn’t issue your eSIM',
-    body: 'Your payment went through, but our network partner couldn’t create the eSIM. Our team has been alerted and will issue it or refund you in full. You don’t need to do anything.',
-  },
-  refunded: { tone: 'warn', title: 'This order was refunded', body: 'The refund goes back to your original payment method.' },
-  error: {
-    tone: 'error',
-    title: 'We couldn’t check your order',
-    body: 'If you were charged, your order is safe. It will appear in My eSIMs shortly.',
-  },
+/** Badge style per phase; the title and body are in `t.order.phases`. */
+const TONE: Record<OrderPhase, Tone> = {
+  checking: 'progress',
+  unconfirmable: 'warn',
+  unpaid: 'warn',
+  preparing: 'progress',
+  slow: 'warn',
+  ready: 'ok',
+  failed: 'error',
+  refunded: 'warn',
+  error: 'error',
 };
 
 const BADGE: Record<Tone, { icon: ComponentProps<typeof Ionicons>['name']; color: string; background: string }> = {
@@ -76,7 +53,8 @@ export default function OrderStatusScreen() {
     slug: params.slug,
     planId: params.planId,
   });
-  const copy = COPY[vm.phase];
+  const { t } = useI18n();
+  const copy = { tone: TONE[vm.phase], ...t.order.phases[vm.phase] };
   const badge = BADGE[copy.tone];
   const body = vm.phase === 'error' && vm.error ? `${vm.error} ${copy.body}` : copy.body;
 
@@ -99,45 +77,46 @@ export default function OrderStatusScreen() {
           {vm.phase === 'ready' && vm.esim && <InstallBlock lpa={vm.esim.lpa} />}
 
           <View style={styles.meta}>
-            {vm.orderNumber ? <Meta label="Order" value={vm.orderNumber} /> : null}
+            {vm.orderNumber ? <Meta label={t.order.order} value={vm.orderNumber} /> : null}
             {vm.order && vm.phase !== 'unpaid' ? (
-              <Meta label="Paid" value={formatMoney(vm.order.totalMinor, vm.order.currency)} />
+              <Meta label={t.order.paid} value={formatMoney(vm.order.totalMinor, vm.order.currency)} />
             ) : null}
-            {vm.order ? <Meta label="Email" value={vm.order.email} /> : null}
+            {vm.order ? <Meta label={t.order.email} value={vm.order.email} /> : null}
           </View>
         </View>
 
         <View style={styles.actions}>
           {vm.phase === 'ready' && (
             <>
-              <Button primary label="Open My eSIMs" onPress={vm.openMyEsims} />
-              <Button label="Installation help" onPress={openHelp} />
+              <Button primary label={t.order.openMyEsims} onPress={vm.openMyEsims} />
+              <Button label={t.order.installHelp} onPress={openHelp} />
             </>
           )}
           {vm.phase === 'unpaid' && (
             <>
-              <Button primary label="Try again" onPress={vm.tryAgain} />
-              <Button label="I’ve paid — check again" onPress={vm.checkAgain} />
+              <Button primary label={t.common.tryAgain} onPress={vm.tryAgain} />
+              <Button label={t.order.paidCheckAgain} onPress={vm.checkAgain} />
             </>
           )}
           {(vm.phase === 'preparing' || vm.phase === 'checking') && (
-            <Button label="Go to My eSIMs" onPress={vm.openMyEsims} />
+            <Button label={t.order.goToMyEsims} onPress={vm.openMyEsims} />
           )}
           {(vm.phase === 'slow' || vm.phase === 'unconfirmable' || vm.phase === 'refunded') && (
             <>
-              <Button primary label="Go to My eSIMs" onPress={vm.openMyEsims} />
-              {vm.phase === 'slow' && <Button label="Check again" onPress={vm.checkAgain} />}
+              <Button primary label={t.order.goToMyEsims} onPress={vm.openMyEsims} />
+              {vm.phase === 'slow' && <Button label={t.order.checkAgain} onPress={vm.checkAgain} />}
             </>
           )}
           {(vm.phase === 'failed' || vm.phase === 'error') && (
             <>
-              {vm.phase === 'error' && <Button primary label="Check again" onPress={vm.checkAgain} />}
-              <Button primary={vm.phase === 'failed'} label="Contact support" onPress={openSupport} />
-              <Button label="Go to My eSIMs" onPress={vm.openMyEsims} />
+              {vm.phase === 'error' && <Button primary label={t.order.checkAgain} onPress={vm.checkAgain} />}
+              <Button primary={vm.phase === 'failed'} label={t.common.contactSupport} onPress={openSupport} />
+              <Button label={t.order.goToMyEsims} onPress={vm.openMyEsims} />
             </>
           )}
+          {vm.canViewOrder && <Button label={t.order.viewOrder} onPress={vm.viewOrder} />}
           <Pressable accessibilityRole="button" onPress={vm.done} hitSlop={8}>
-            <Text style={styles.link}>Back to home</Text>
+            <Text style={styles.link}>{t.order.backHome}</Text>
           </Pressable>
         </View>
       </ScrollView>

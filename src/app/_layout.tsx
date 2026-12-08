@@ -65,7 +65,7 @@ function RootNavigator() {
         <Stack.Screen name="account/security" />
         <Stack.Screen name="account/delete" />
         <Stack.Screen name="account/orders" />
-        <Stack.Screen name="account/payments" />
+        <Stack.Screen name="order/[id]" />
         <Stack.Screen name="account/notifications" />
       </Stack.Protected>
     </Stack>

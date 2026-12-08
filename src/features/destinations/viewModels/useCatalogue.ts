@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ApiError, NETWORK_ERROR_MESSAGE } from '@/services/api/apiClient';
+import { getMessages } from '@/i18n';
+import { ApiError } from '@/services/api/apiClient';
 import { catalogueService } from '@/services/catalogue/catalogueService';
 import type { Catalogue } from '@/services/catalogue/catalogueTypes';
 
-export const errorMessage = (error: unknown) =>
-  error instanceof ApiError ? error.message : NETWORK_ERROR_MESSAGE;
+/**
+ * A message for any failed request, in the app's language where the app knows
+ * the reason; otherwise the server's own message (English for now).
+ */
+export function errorMessage(error: unknown) {
+  const t = getMessages();
+  if (!(error instanceof ApiError) || error.code === 'NETWORK_ERROR') return t.common.networkError;
+  if (error.status === 429) {
+    return error.retryAfterSeconds ? t.common.tooManyAttemptsIn(error.retryAfterSeconds) : t.common.tooManyAttempts;
+  }
+  return error.message;
+}
 
 /** Loads the catalogue (cached in the service) with loading, error and pull-to-refresh state. */
 export function useCatalogue() {

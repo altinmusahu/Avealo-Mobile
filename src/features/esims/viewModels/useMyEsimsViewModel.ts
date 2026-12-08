@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
-import { SITE_URL } from '@/config/env';
+import { siteUrl } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
 import { accountService } from '@/services/account/accountService';
 import type { EsimSummary, OrderSummary } from '@/services/account/accountTypes';
@@ -27,7 +27,7 @@ export function useMyEsimsViewModel() {
     if (pull) setRefreshing(true);
     const [esimResult, orderResult] = await Promise.allSettled([
       accountService.getEsims(),
-      accountService.getOrders(5),
+      accountService.getRecentOrders(5),
     ]);
 
     if (esimResult.status === 'fulfilled') {
@@ -79,7 +79,7 @@ export function useMyEsimsViewModel() {
     },
     openEsim: (esim: EsimSummary) => router.push({ pathname: '/esim/[id]', params: { id: esim.id } }),
     browse: () => router.replace('/destinations'),
-    openOnWeb: () => WebBrowser.openBrowserAsync(`${SITE_URL}/account/esims/`),
-    openGuide: () => WebBrowser.openBrowserAsync(`${SITE_URL}/guide/`),
+    openOnWeb: () => WebBrowser.openBrowserAsync(siteUrl('/account/esims/')),
+    openGuide: () => WebBrowser.openBrowserAsync(siteUrl('/guide/')),
   };
 }

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import BottomNavigation from '../navigation/BottomNavigation';
 import DestinationRow from './components/DestinationRow';
@@ -40,26 +41,27 @@ export default function DestinationsScreen() {
     initialQuery: params.q ?? '',
     initialKind: KIND_PARAMS.find((kind) => kind === params.kind) ?? 'all',
   });
+  const { t } = useI18n();
 
   const sections: Section[] = [];
   if (vm.popular.length) {
-    sections.push({ key: 'popular', title: 'Popular', data: [{ type: 'popular', entries: vm.popular }] });
+    sections.push({ key: 'popular', title: t.destinations.popular, data: [{ type: 'popular', entries: vm.popular }] });
   }
   if (vm.featuredRegional.length || vm.otherRegional.length) {
     const data: Item[] = vm.otherRegional.map((entry) => ({ type: 'regional', entry }));
     if (vm.featuredRegional.length) data.unshift({ type: 'highlights', entries: vm.featuredRegional });
     sections.push({
       key: 'regional',
-      title: 'Regional & global',
-      note: 'One eSIM for many countries',
+      title: t.destinations.regional,
+      note: t.destinations.regionalNote,
       data,
     });
   }
   if (vm.countries.length) {
     sections.push({
       key: 'countries',
-      title: vm.filtered ? 'Countries' : 'All countries',
-      note: `${vm.countries.length} ${vm.countries.length === 1 ? 'destination' : 'destinations'}`,
+      title: vm.filtered ? t.destinations.countries : t.destinations.allCountries,
+      note: t.destinations.destinationCount(vm.countries.length),
       data: vm.countries.map((entry) => ({ type: 'country', entry })),
     });
   }
@@ -105,17 +107,17 @@ export default function DestinationsScreen() {
   const listHeader = (
     <View style={styles.controls}>
       <View style={styles.segments} accessibilityRole="tablist">
-        {KINDS.map((option) => {
-          const active = vm.kind === option.id;
+        {KINDS.map((id) => {
+          const active = vm.kind === id;
           return (
             <Pressable
-              key={option.id}
+              key={id}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              onPress={() => vm.setKind(option.id)}
+              onPress={() => vm.setKind(id)}
               style={[styles.segment, active && styles.segmentActive]}
             >
-              <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>{option.label}</Text>
+              <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>{t.catalogue.kinds[id]}</Text>
             </Pressable>
           );
         })}
@@ -123,18 +125,18 @@ export default function DestinationsScreen() {
 
       <View style={styles.sortRow}>
         <Ionicons name="swap-vertical" size={16} color={colors.muted} />
-        {vm.sorts.map((option) => {
-          const active = vm.sort === option.id;
+        {vm.sorts.map((id) => {
+          const active = vm.sort === id;
           return (
             <Pressable
-              key={option.id}
+              key={id}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={`Sort by ${option.label}`}
-              onPress={() => vm.setSort(option.id)}
+              accessibilityLabel={t.catalogue.sortBy(t.catalogue.sorts[id])}
+              onPress={() => vm.setSort(id)}
               hitSlop={6}
             >
-              <Text style={[styles.sortLabel, active && styles.sortLabelActive]}>{option.label}</Text>
+              <Text style={[styles.sortLabel, active && styles.sortLabelActive]}>{t.catalogue.sorts[id]}</Text>
             </Pressable>
           );
         })}
@@ -142,10 +144,7 @@ export default function DestinationsScreen() {
 
       {vm.isPreview && <PreviewBanner />}
       {vm.unavailable && (
-        <MessageState
-          title="The eSIM catalogue is temporarily unavailable"
-          body="Pull down to try again."
-        />
+        <MessageState title={t.catalogue.unavailable} body={t.catalogue.pullToRetry} />
       )}
     </View>
   );
@@ -157,15 +156,15 @@ export default function DestinationsScreen() {
         <SafeAreaView edges={['top', 'left', 'right']}>
           <View style={styles.headerInner}>
             <Text accessibilityRole="header" style={styles.title}>
-              Destinations<Text style={styles.dot}>.</Text>
+              {t.destinations.title}<Text style={styles.dot}>.</Text>
             </Text>
-            <Text style={styles.subtitle}>Country, regional and global eSIMs</Text>
+            <Text style={styles.subtitle}>{t.destinations.subtitle}</Text>
             <View style={styles.search}>
               <Ionicons name="search-outline" size={19} color={colors.blue} />
               <TextInput
-                accessibilityLabel="Search destinations"
+                accessibilityLabel={t.home.searchLabel}
                 autoCorrect={false}
-                placeholder="Country, or stops: Italy, France"
+                placeholder={t.destinations.searchPlaceholder}
                 placeholderTextColor={colors.muted}
                 returnKeyType="search"
                 style={styles.searchInput}
@@ -175,7 +174,7 @@ export default function DestinationsScreen() {
               {!!vm.query && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Clear search"
+                  accessibilityLabel={t.home.clearSearch}
                   hitSlop={8}
                   onPress={() => vm.setQuery('')}
                 >
@@ -190,17 +189,17 @@ export default function DestinationsScreen() {
             contentContainerStyle={styles.chips}
             keyboardShouldPersistTaps="handled"
           >
-            {REGIONS.map((option) => {
-              const active = vm.region === option.id;
+            {REGIONS.map((id) => {
+              const active = vm.region === id;
               return (
                 <Pressable
-                  key={option.id}
+                  key={id}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  onPress={() => vm.setRegion(option.id)}
+                  onPress={() => vm.setRegion(id)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
-                  <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{option.label}</Text>
+                  <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{t.catalogue.regions[id]}</Text>
                 </Pressable>
               );
             })}
@@ -211,7 +210,7 @@ export default function DestinationsScreen() {
       {vm.loading ? (
         <LoadingState />
       ) : vm.error ? (
-        <MessageState title="Couldn’t load destinations" body={vm.error} actionLabel="Try again" onAction={vm.retry} />
+        <MessageState title={t.catalogue.loadFailed} body={vm.error} actionLabel={t.common.tryAgain} onAction={vm.retry} />
       ) : (
         <SectionList
           sections={sections}
@@ -231,9 +230,9 @@ export default function DestinationsScreen() {
             vm.isEmpty && !vm.unavailable ? (
               <MessageState
                 icon="search-outline"
-                title="No destinations found"
-                body="Try another destination or clear your filters."
-                actionLabel="Clear filters"
+                title={t.destinations.emptyTitle}
+                body={t.destinations.emptyBody}
+                actionLabel={t.destinations.clearFilters}
                 onAction={vm.clearFilters}
               />
             ) : undefined

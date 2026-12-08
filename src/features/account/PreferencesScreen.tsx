@@ -1,3 +1,4 @@
+import { useI18n } from '@/i18n';
 import AccountScaffold from './components/AccountScaffold';
 import { RadioRow, SettingsGroup } from './components/SettingsList';
 import { CURRENCIES, LANGUAGES } from './lib/accountLogic';
@@ -5,31 +6,31 @@ import { usePreferencesViewModel } from './viewModels/usePreferencesViewModel';
 
 export default function PreferencesScreen() {
   const vm = usePreferencesViewModel();
-  const language = vm.locale.split('-')[0];
+  const { t } = useI18n();
 
   return (
-    <AccountScaffold title="Preferences" notice={vm.notice}>
-      <SettingsGroup title="Language" footer="Your preferred language for your Avealo account.">
+    <AccountScaffold title={t.preferences.title} notice={vm.notice}>
+      <SettingsGroup title={t.preferences.language} footer={t.preferences.languageFooter}>
         {LANGUAGES.map((option) => (
           <RadioRow
             key={option.value}
             label={option.label}
-            selected={language === option.value}
+            selected={vm.locale === option.value}
             disabled={vm.saving}
             onPress={() => vm.setLocale(option.value)}
           />
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title="Currency" footer="Your preferred currency for your account. Plans are currently priced and charged in US dollars.">
-        {CURRENCIES.map((option) => (
+      <SettingsGroup title={t.preferences.currency} footer={t.preferences.currencyFooter}>
+        {CURRENCIES.map((code) => (
           <RadioRow
-            key={option.value}
-            label={option.value}
-            detail={option.label}
-            selected={vm.currency === option.value}
+            key={code}
+            label={code}
+            detail={t.preferences.currencies[code]}
+            selected={vm.currency === code}
             disabled={vm.saving}
-            onPress={() => vm.setCurrency(option.value)}
+            onPress={() => vm.setCurrency(code)}
           />
         ))}
       </SettingsGroup>

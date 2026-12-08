@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import { colors } from '../destinations/theme';
 import BottomNavigation from '../navigation/BottomNavigation';
 import Avatar from './components/Avatar';
@@ -9,6 +10,7 @@ import { useAccountViewModel } from './viewModels/useAccountViewModel';
 
 export default function AccountScreen() {
   const vm = useAccountViewModel();
+  const { t } = useI18n();
   const user = vm.user;
 
   return (
@@ -23,23 +25,23 @@ export default function AccountScreen() {
           <SafeAreaView edges={['top', 'left', 'right']}>
             <View style={styles.heroInner}>
               <Text accessibilityRole="header" style={styles.screenTitle}>
-                Account<Text style={styles.dot}>.</Text>
+                {t.account.title}<Text style={styles.dot}>.</Text>
               </Text>
               {user && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${user.name || 'Your profile'}, ${user.email}. Edit personal details`}
+                  accessibilityLabel={t.account.profileLabel(user.name || t.account.yourProfile, user.email)}
                   onPress={() => vm.open('/account/profile')}
                   style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
                 >
                   <Avatar user={user} size={68} ring />
                   <View style={styles.profileText}>
-                    <Text numberOfLines={2} style={styles.name}>{user.name || 'Add your name'}</Text>
+                    <Text numberOfLines={2} style={styles.name}>{user.name || t.account.addName}</Text>
                     <Text numberOfLines={1} style={styles.email}>{user.email}</Text>
                     {user.emailVerified ? (
                       <View style={styles.verified}>
                         <Ionicons name="checkmark-circle" size={14} color={colors.teal} />
-                        <Text style={styles.verifiedText}>Verified email</Text>
+                        <Text style={styles.verifiedText}>{t.account.verifiedEmail}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -54,9 +56,9 @@ export default function AccountScreen() {
           {vm.error ? (
             <View style={styles.offline} accessibilityRole="alert">
               <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
-              <Text style={styles.offlineText}>{vm.error} Showing saved details.</Text>
+              <Text style={styles.offlineText}>{vm.error} {t.account.showingSaved}</Text>
               <Pressable accessibilityRole="button" onPress={vm.refresh} hitSlop={10} style={styles.retry}>
-                <Text style={styles.retryLabel}>Retry</Text>
+                <Text style={styles.retryLabel}>{t.common.retry}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -65,8 +67,8 @@ export default function AccountScreen() {
             <SettingsGroup>
               <SettingsRow
                 icon="mail-unread-outline"
-                label="Verify your email"
-                detail="Enter the 6-digit code we sent you to finish setting up your account."
+                label={t.account.verifyEmail}
+                detail={t.account.verifyEmailDetail}
                 onPress={vm.verifyEmail}
               />
             </SettingsGroup>
@@ -75,7 +77,7 @@ export default function AccountScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              vm.activeEsims === null ? 'My eSIMs' : `${vm.activeEsims} active eSIMs. Open My eSIMs`
+              vm.activeEsims === null ? t.account.myEsims : t.account.activeEsimsLabel(vm.activeEsims)
             }
             onPress={vm.openEsims}
             style={({ pressed }) => [styles.summary, pressed && styles.pressed]}
@@ -85,46 +87,43 @@ export default function AccountScreen() {
             </View>
             <View style={styles.summaryText}>
               <Text style={styles.summaryValue}>
-                {vm.activeEsims === null
-                  ? 'My eSIMs'
-                  : `${vm.activeEsims} active ${vm.activeEsims === 1 ? 'eSIM' : 'eSIMs'}`}
+                {vm.activeEsims === null ? t.account.myEsims : t.account.activeEsims(vm.activeEsims)}
               </Text>
               <Text style={styles.summaryLabel}>
-                {vm.memberSince ? `Member since ${vm.memberSince}` : 'Install, track and manage your plans'}
+                {vm.memberSince ? t.account.memberSince(vm.memberSince) : t.account.manage}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.faint} />
           </Pressable>
 
-          <SettingsGroup title="Account">
-            <SettingsRow icon="person-outline" label="Personal details" detail="Name, photo and phone" onPress={() => vm.open('/account/profile')} />
-            <SettingsRow icon="options-outline" label="Preferences" value={vm.preferencesSummary} onPress={() => vm.open('/account/preferences')} />
-            <SettingsRow icon="receipt-outline" label="Orders & invoices" onPress={() => vm.open('/account/orders')} />
+          <SettingsGroup title={t.account.groups.account}>
+            <SettingsRow icon="person-outline" label={t.account.personalDetails} detail={t.account.personalDetailsDetail} onPress={() => vm.open('/account/profile')} />
+            <SettingsRow icon="options-outline" label={t.account.preferences} value={vm.preferencesSummary} onPress={() => vm.open('/account/preferences')} />
+            <SettingsRow icon="receipt-outline" label={t.account.orders} onPress={() => vm.open('/account/orders')} />
           </SettingsGroup>
 
-          <SettingsGroup title="Security">
-            <SettingsRow icon="shield-checkmark-outline" label="Password & security" detail="Password, sign out, delete account" onPress={() => vm.open('/account/security')} />
+          <SettingsGroup title={t.account.groups.security}>
+            <SettingsRow icon="shield-checkmark-outline" label={t.account.security} detail={t.account.securityDetail} onPress={() => vm.open('/account/security')} />
           </SettingsGroup>
 
-          <SettingsGroup title="Payments & notifications">
-            <SettingsRow icon="card-outline" label="Payment methods" detail="Chosen at checkout" onPress={() => vm.open('/account/payments')} />
-            <SettingsRow icon="notifications-outline" label="Notifications" detail="Sent to your email" onPress={() => vm.open('/account/notifications')} />
+          <SettingsGroup title={t.account.groups.notifications}>
+            <SettingsRow icon="notifications-outline" label={t.account.notifications} detail={t.account.notificationsDetail} onPress={() => vm.open('/account/notifications')} />
           </SettingsGroup>
 
-          <SettingsGroup title="Help">
-            <SettingsRow icon="book-outline" label="Install guide" external onPress={() => vm.openSite('guide')} />
-            <SettingsRow icon="phone-portrait-outline" label="Compatible devices" external onPress={() => vm.openSite('devices')} />
-            <SettingsRow icon="help-circle-outline" label="FAQ" external onPress={() => vm.openSite('faq')} />
-            <SettingsRow icon="chatbubble-ellipses-outline" label="Contact us" external onPress={() => vm.openSite('contact')} />
+          <SettingsGroup title={t.account.groups.help}>
+            <SettingsRow icon="book-outline" label={t.account.installGuide} external onPress={() => vm.openSite('guide')} />
+            <SettingsRow icon="phone-portrait-outline" label={t.account.devices} external onPress={() => vm.openSite('devices')} />
+            <SettingsRow icon="help-circle-outline" label={t.account.faq} external onPress={() => vm.openSite('faq')} />
+            <SettingsRow icon="chatbubble-ellipses-outline" label={t.account.contact} external onPress={() => vm.openSite('contact')} />
           </SettingsGroup>
 
-          <SettingsGroup title="Legal">
-            <SettingsRow icon="document-text-outline" label="Terms & conditions" external onPress={() => vm.openSite('terms')} />
-            <SettingsRow icon="lock-closed-outline" label="Privacy policy" external onPress={() => vm.openSite('privacy')} />
+          <SettingsGroup title={t.account.groups.legal}>
+            <SettingsRow icon="document-text-outline" label={t.account.terms} external onPress={() => vm.openSite('terms')} />
+            <SettingsRow icon="lock-closed-outline" label={t.account.privacy} external onPress={() => vm.openSite('privacy')} />
           </SettingsGroup>
 
           <SettingsGroup>
-            <SettingsRow icon="log-out-outline" label="Sign out" destructive loading={vm.signingOut} onPress={vm.signOut} />
+            <SettingsRow icon="log-out-outline" label={t.common.signOut} destructive loading={vm.signingOut} onPress={vm.signOut} />
           </SettingsGroup>
 
           <Text style={styles.version}>Avealo · {vm.version}</Text>

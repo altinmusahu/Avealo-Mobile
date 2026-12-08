@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useI18n } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
 import { catalogueService } from '@/services/catalogue/catalogueService';
 import type { DestinationPlans } from '@/services/catalogue/catalogueTypes';
@@ -15,6 +16,7 @@ import { errorMessage } from './useCatalogue';
 
 export function useDestinationDetailViewModel(slug: string) {
   const router = useRouter();
+  const { t } = useI18n();
   const [data, setData] = useState<DestinationPlans | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -60,9 +62,9 @@ export function useDestinationDetailViewModel(slug: string) {
     /** null = the provider failed to return plans; [] = nothing sold here. */
     plansUnavailable: data !== null && data.plans === null,
     selected,
-    facts: entry && selected ? planFacts(entry, selected) : [],
-    faqs: entry ? faqsFor(entry, live) : [],
-    intro: entry ? introFor(entry) : '',
+    facts: entry && selected ? planFacts(entry, selected, t) : [],
+    faqs: entry ? faqsFor(entry, live, t) : [],
+    intro: entry ? introFor(entry, t) : '',
     coverage,
     pendingCoverage: coverage.some((country) => country.status === 'pending'),
     isPreview: data?.source === 'mock',

@@ -4,6 +4,7 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { useI18n } from '@/i18n';
 import { colors } from '../../destinations/theme';
 import { oneTapInstallUrl, parseLpa } from '../lib/esimInstall';
 
@@ -12,6 +13,7 @@ import { oneTapInstallUrl, parseLpa } from '../lib/esimInstall';
  * code to scan from another screen, and the manual codes with copy buttons.
  */
 export default function InstallBlock({ lpa }: { lpa: string }) {
+  const { t } = useI18n();
   const installUrl = oneTapInstallUrl(lpa);
   const { smdp, activationCode } = parseLpa(lpa);
 
@@ -24,34 +26,31 @@ export default function InstallBlock({ lpa }: { lpa: string }) {
           style={({ pressed }) => [styles.install, pressed && styles.pressed]}
         >
           <Ionicons name="download-outline" size={19} color={colors.white} />
-          <Text style={styles.installLabel}>
-            Install on this {Platform.OS === 'ios' ? 'iPhone' : 'phone'}
-          </Text>
+          <Text style={styles.installLabel}>{t.install.onThisPhone(Platform.OS === 'ios')}</Text>
         </Pressable>
       )}
 
       <View style={styles.qrCard}>
-        <View style={styles.qr} accessible accessibilityRole="image" accessibilityLabel="eSIM QR code">
+        <View style={styles.qr} accessible accessibilityRole="image" accessibilityLabel={t.install.qrLabel}>
           <QRCode value={lpa} size={188} color={colors.navy} backgroundColor={colors.white} ecl="M" />
         </View>
         <Text style={styles.hint}>
-          {installUrl
-            ? 'Installing on a different phone? Scan this code with its camera.'
-            : 'Scan this code with the camera of the phone you’re travelling with.'}
+          {installUrl ? t.install.otherPhone : t.install.scan}
         </Text>
       </View>
 
       <View style={styles.codes}>
-        <Text style={styles.codesTitle}>Manual installation</Text>
-        {smdp ? <CopyRow label="SM-DP+ address" value={smdp} /> : null}
-        {activationCode ? <CopyRow label="Activation code" value={activationCode} /> : null}
-        <CopyRow label="Full code (LPA)" value={lpa} />
+        <Text style={styles.codesTitle}>{t.install.manual}</Text>
+        {smdp ? <CopyRow label={t.install.smdp} value={smdp} /> : null}
+        {activationCode ? <CopyRow label={t.install.activationCode} value={activationCode} /> : null}
+        <CopyRow label={t.install.fullCode} value={lpa} />
       </View>
     </View>
   );
 }
 
 function CopyRow({ label, value }: { label: string; value: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -68,13 +67,13 @@ function CopyRow({ label, value }: { label: string; value: string }) {
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Copy ${label}`}
+        accessibilityLabel={t.install.copyLabel(label)}
         onPress={copy}
         hitSlop={8}
         style={styles.copyButton}
       >
         <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={17} color={copied ? colors.success : colors.blue} />
-        <Text style={[styles.copyButtonLabel, copied && { color: colors.success }]}>{copied ? 'Copied' : 'Copy'}</Text>
+        <Text style={[styles.copyButtonLabel, copied && { color: colors.success }]}>{copied ? t.install.copied : t.install.copy}</Text>
       </Pressable>
     </View>
   );

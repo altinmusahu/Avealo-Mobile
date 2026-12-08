@@ -2,6 +2,8 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Platform } from 'react-native';
+import { getLocale, getMessages } from '@/i18n';
+import { accountService } from '@/services/account/accountService';
 import { ApiError } from '@/services/api/apiClient';
 import { authService } from '@/services/auth/authService';
 import { createPkcePair } from '@/services/auth/pkce';
@@ -15,37 +17,38 @@ import { toFormErrors } from './formErrors';
  */
 const returnUrl = () => Linking.createURL('auth/google');
 
-const UNAVAILABLE_MESSAGE =
-  'Google sign-in isn’t available right now. Please use your email and password.';
-const FAILED_MESSAGE = 'Google sign-in could not be completed. Please try again.';
-
 /** Same wording as the website (server/modules/auth/google.ts → googleSignInNotice). */
 function noticeFor(status: string | undefined) {
+  const t = getMessages().auth.google;
   switch (status) {
     case 'existing':
-      return 'This email’s Avealo account is connected to a different Google account. Log in with that Google account or with your password.';
+      return t.existing;
     case 'cancelled':
       return undefined; // The user backed out on Google's page: nothing to explain.
     default:
-      return FAILED_MESSAGE;
+      return t.failed;
   }
 }
 
 function errorMessage(error: unknown) {
+  const t = getMessages();
   if (!(error instanceof ApiError)) return toFormErrors(error, []).form;
   // An older or misconfigured server: fail gracefully.
-  if (error.isMissingEndpoint || error.status === 503) return UNAVAILABLE_MESSAGE;
+  if (error.isMissingEndpoint || error.status === 503) return t.auth.google.unavailable;
   // 401: the one-time code was unknown, used, expired or didn't match; a new attempt starts over.
   // 400: the server rejected returnUrl or codeChallenge (logged in development by signIn).
-  if (error.status === 401 || error.status === 400) return FAILED_MESSAGE;
+  if (error.status === 401 || error.status === 400) return t.auth.google.failed;
   if (error.status === 429) {
     const seconds = error.retryAfterSeconds;
-    if (!seconds) return 'Too many sign-in attempts. Please wait a moment and try again.';
-    const wait = seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
-    return `Too many sign-in attempts. Please try again in ${wait}.`;
+    if (!seconds) return t.auth.google.tooMany;
+    const wait = seconds < 120 ? t.common.waitSeconds(seconds) : t.common.waitMinutes(Math.ceil(seconds / 60));
+    return t.auth.google.tooManyIn(wait);
   }
   return toFormErrors(error, []).form;
 }
+
+/** Created by this sign-in: Google sign-up gives new accounts the server's default language. */
+const isNewAccount = (createdAt: string) => Date.now() - Date.parse(createdAt) < 5 * 60 * 1000;
 
 const firstParam = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
@@ -67,7 +70,7 @@ export function useGoogleSignInViewModel() {
     // The web build talks to the API through its own origin, so the website's
     // Google cookie can't reach it.
     if (Platform.OS === 'web') {
-      setError('Google sign-in is available in the Avealo app for iOS and Android.');
+      setError(getMessages().auth.google.webOnly);
       return;
     }
 
@@ -93,8 +96,13 @@ export function useGoogleSignInViewModel() {
       }
 
       const session = await authService.exchangeGoogleCode({ code, codeVerifier: verifier });
+      // A brand-new account keeps the language it was created in. Best effort.
+      let { user } = session;
+      if (isNewAccount(user.createdAt) && user.locale !== getLocale()) {
+        user = await accountService.updateProfile({ locale: getLocale() }).catch(() => user);
+      }
       // The root layout navigates to home from here, as after a password login.
-      startSession(session);
+      startSession({ ...session, user });
     } catch (err) {
       if (__DEV__ && err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
         console.warn('Google sign-in rejected', { returnUrl: redirect, fieldErrors: err.fieldErrors });
