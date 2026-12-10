@@ -6,8 +6,13 @@
     "orientation": "portrait",
     "scheme": "avealo",
     "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.avealo.app"
+    },
     "android": {
-      "predictiveBackGestureEnabled": false
+      "package": "com.avealo.app",
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server"
@@ -23,6 +28,7 @@
       "expo-secure-store",
       "expo-image",
       "expo-sharing",
+      "expo-notifications",
       [
         "expo-image-picker",
         {
@@ -47,6 +53,6 @@
         "projectId": "ef091c8e-aabb-40f2-bf83-5e4adee70f60"
       }
     },
-    "owner": "avealo"
+    "owner": "avealos-team"
   }
 }

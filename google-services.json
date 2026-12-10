@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "455777319270",
+    "project_id": "avealo-357cb",
+    "storage_bucket": "avealo-357cb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:455777319270:android:7d6d47e0f38389cf0230a7",
+        "android_client_info": {
+          "package_name": "com.avealo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBbIOmUioPKndOb70r-LFhgT23fjqJjQUw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
