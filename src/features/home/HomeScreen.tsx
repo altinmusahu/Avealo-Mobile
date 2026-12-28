@@ -7,10 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import DestinationRow from '../destinations/components/DestinationRow';
 import PhotoCard from '../destinations/components/PhotoCard';
 import RegionalCard from '../destinations/components/RegionalCard';
-import { LoadingState, MessageState, PreviewBanner } from '../destinations/components/StateViews';
+import { LoadingState, MessageState } from '../destinations/components/StateViews';
 import BottomNavigation from '../navigation/BottomNavigation';
 import { useI18n } from '@/i18n';
 import Logo from '../welcome/Logo';
+import UnlimitedPlans from './components/UnlimitedPlans';
 import { HOME_CATEGORIES, useHomeViewModel } from './viewModels/useHomeViewModel';
 
 const colors = {
@@ -111,14 +112,10 @@ export default function HomeScreen() {
 
         <SafeAreaView edges={['left', 'right']}>
           <View style={styles.content}>
-            {vm.isPreview && <PreviewBanner />}
-
             {vm.loading ? (
               <LoadingState />
             ) : vm.error ? (
               <MessageState title={t.catalogue.loadFailed} body={vm.error} actionLabel={t.common.tryAgain} onAction={vm.retry} />
-            ) : vm.unavailable ? (
-              <MessageState title={t.catalogue.unavailable} body={t.catalogue.pullToRetry} />
             ) : vm.searching ? (
               <View style={styles.section}>
                 <Text accessibilityRole="header" style={styles.sectionTitle}>{t.home.results}</Text>
@@ -174,6 +171,8 @@ export default function HomeScreen() {
                     <Text style={styles.empty}>{t.home.noneAvailable}</Text>
                   )}
                 </View>
+
+                {vm.category === 'country' && <UnlimitedPlans entries={vm.entries} />}
               </>
             )}
           </View>

@@ -20,7 +20,6 @@ import Svg, {
   RadialGradient,
   Stop,
 } from 'react-native-svg';
-import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import { LEAF, LEAF_VIEW_BOX } from '../../welcome/brandPaths';
 import type { Capital } from '../lib/countryMaps';
 import { useCountryMap } from '../viewModels/useCountryMap';
@@ -37,15 +36,16 @@ const LINEAR = { x1: 56.2, y1: -20.5, x2: 143.8, y2: 220.5 };
 /** CSS `radial-gradient(circle at 35% 25%, white .35, transparent 45%)`: farthest corner is 198.5 away. */
 const HIGHLIGHT = { cx: 70, cy: 50, r: 198.5 };
 
-type Props = { entry: Pick<CatalogueEntry, 'kind' | 'code'>; size: number };
+/** `countryCode` is null for regional and global plans. */
+type Props = { countryCode: string | null; size: number };
 
 /**
  * The country outline filled with the web's glowing blue gradient, with the
  * pulsing teal Avealo leaf on the capital. Regional / global plans and
  * countries without a map show a globe. Decorative: hidden from screen readers.
  */
-export default function CountryMap({ entry, size }: Props) {
-  const map = useCountryMap(entry);
+export default function CountryMap({ countryCode, size }: Props) {
+  const map = useCountryMap(countryCode);
   const ready = map.status === 'ready';
   const fade = useSharedValue(ready && map.cached ? 1 : 0);
 
@@ -54,7 +54,7 @@ export default function CountryMap({ entry, size }: Props) {
   }, [ready, fade]);
 
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
-  const id = entry.code.toLowerCase();
+  const id = countryCode?.toLowerCase() ?? 'globe';
 
   return (
     <View

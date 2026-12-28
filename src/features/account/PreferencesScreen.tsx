@@ -1,7 +1,8 @@
 import { useI18n } from '@/i18n';
+import { DISPLAY_CURRENCIES } from '@/services/currency/currencyTypes';
 import AccountScaffold from './components/AccountScaffold';
 import { RadioRow, SettingsGroup } from './components/SettingsList';
-import { CURRENCIES, LANGUAGES } from './lib/accountLogic';
+import { LANGUAGES } from './lib/accountLogic';
 import { usePreferencesViewModel } from './viewModels/usePreferencesViewModel';
 
 export default function PreferencesScreen() {
@@ -22,8 +23,11 @@ export default function PreferencesScreen() {
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title={t.preferences.currency} footer={t.preferences.currencyFooter}>
-        {CURRENCIES.map((code) => (
+      <SettingsGroup
+        title={t.preferences.currency}
+        footer={vm.rateMissing ? `${t.preferences.rateUnavailable} ${t.preferences.currencyFooter}` : t.preferences.currencyFooter}
+      >
+        {DISPLAY_CURRENCIES.map((code) => (
           <RadioRow
             key={code}
             label={code}

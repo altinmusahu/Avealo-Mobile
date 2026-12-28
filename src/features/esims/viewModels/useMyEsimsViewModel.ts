@@ -2,7 +2,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { siteUrl } from '@/i18n';
-import { ApiError } from '@/services/api/apiClient';
 import { accountService } from '@/services/account/accountService';
 import type { EsimSummary, OrderSummary } from '@/services/account/accountTypes';
 import { errorMessage } from '../../destinations/viewModels/useCatalogue';
@@ -11,14 +10,10 @@ import { isCurrent } from '../lib/esimFormat';
 /** While an eSIM is still being prepared, check back this often. */
 const PROVISIONING_POLL_MS = 15_000;
 
-const missing = (error: unknown) => error instanceof ApiError && error.isMissingEndpoint;
-
 export function useMyEsimsViewModel() {
   const router = useRouter();
   const [esims, setEsims] = useState<EsimSummary[] | null>(null);
   const [orders, setOrders] = useState<OrderSummary[] | null>(null);
-  /** The account endpoints aren't on the backend yet. */
-  const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -32,10 +27,7 @@ export function useMyEsimsViewModel() {
 
     if (esimResult.status === 'fulfilled') {
       setEsims(esimResult.value);
-      setUnavailable(false);
       setError(null);
-    } else if (missing(esimResult.reason)) {
-      setUnavailable(true);
     } else {
       setError(errorMessage(esimResult.reason));
     }
@@ -63,9 +55,8 @@ export function useMyEsimsViewModel() {
   const past = esims?.filter((esim) => !isCurrent(esim.status)) ?? [];
 
   return {
-    loading: loading && esims === null && !unavailable,
+    loading: loading && esims === null,
     error: esims === null ? error : null,
-    unavailable,
     refreshing,
     featured: current[0] ?? null,
     current: current.slice(1),
@@ -79,7 +70,6 @@ export function useMyEsimsViewModel() {
     },
     openEsim: (esim: EsimSummary) => router.push({ pathname: '/esim/[id]', params: { id: esim.id } }),
     browse: () => router.replace('/destinations'),
-    openOnWeb: () => WebBrowser.openBrowserAsync(siteUrl('/account/esims/')),
     openGuide: () => WebBrowser.openBrowserAsync(siteUrl('/guide/')),
   };
 }

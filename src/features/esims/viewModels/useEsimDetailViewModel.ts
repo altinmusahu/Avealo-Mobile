@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '@/services/api/apiClient';
 import { accountService } from '@/services/account/accountService';
 import type { EsimDetail } from '@/services/account/accountTypes';
+import { useNotice } from '../../account/components/Notice';
+import { useOrderAccess } from '../../account/lib/orderAccess';
+import { useInvoiceDownload } from '../../account/viewModels/useInvoiceDownload';
 import { errorMessage } from '../../destinations/viewModels/useCatalogue';
+import { useTopUpViewModel } from './useTopUpViewModel';
 
 const PROVISIONING_POLL_MS = 5000;
 
@@ -14,6 +18,11 @@ export function useEsimDetailViewModel(id: string) {
   const [refreshing, setRefreshing] = useState(false);
   const [showCodes, setShowCodes] = useState(false);
 
+  const access = useOrderAccess({ pathname: '/esim/[id]', params: { id } });
+  const { notice, show } = useNotice();
+  const invoice = useInvoiceDownload({ show, handleAccess: access.handle });
+  const topUp = useTopUpViewModel(id, esim, setEsim);
+
   /** State only changes in the promise callbacks, so it can run from an effect. */
   function load() {
     return accountService
@@ -24,7 +33,7 @@ export function useEsimDetailViewModel(id: string) {
           setError(null);
         },
         (err) => {
-          if (err instanceof ApiError && (err.code === 'NOT_FOUND' || err.isMissingEndpoint)) setNotFound(true);
+          if (err instanceof ApiError && err.code === 'NOT_FOUND') setNotFound(true);
           else setError(errorMessage(err));
         },
       )
@@ -49,6 +58,9 @@ export function useEsimDetailViewModel(id: string) {
 
   return {
     esim,
+    topUp,
+    invoice,
+    notice,
     loading: loading && !esim,
     error: esim ? null : error,
     notFound,

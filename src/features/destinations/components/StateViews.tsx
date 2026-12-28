@@ -44,17 +44,6 @@ export function MessageState({ icon = 'cloud-offline-outline', title, body, acti
   );
 }
 
-/** Shown while the catalogue endpoints aren't on the backend yet. */
-export function PreviewBanner() {
-  const { t } = useI18n();
-  return (
-    <View style={styles.banner} accessibilityRole="text">
-      <Ionicons name="flask-outline" size={18} color={colors.warning} />
-      <Text style={styles.bannerText}>{t.catalogue.preview}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 24 },
   iconWrap: {
@@ -78,13 +67,4 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.85 },
   buttonLabel: { color: colors.white, fontSize: 14, fontWeight: '700' },
-  banner: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: colors.warningSoft,
-  },
-  bannerText: { flex: 1, color: colors.warning, fontSize: 12, lineHeight: 17 },
 });

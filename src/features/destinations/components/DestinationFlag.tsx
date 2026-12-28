@@ -3,7 +3,6 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SITE_URL } from '@/config/env';
-import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import { colors } from '../theme';
 
 /**
@@ -24,14 +23,9 @@ xk ye yt za zm zw`.split(/\s+/),
 
 export const flagUri = (code: string) => `${SITE_URL}/images/flags/${code.toLowerCase()}.svg`;
 
-/** Same rule as the web: a flag for countries and the Europe plan, a globe for other regions. */
-export function hasFlag(entry: Pick<CatalogueEntry, 'kind' | 'code'>) {
-  const code = entry.code.toLowerCase();
-  return FLAGS.has(code) && (entry.kind === 'country' || (entry.kind === 'super' && code === 'eu'));
-}
-
 type Props = {
-  entry: Pick<CatalogueEntry, 'kind' | 'code'>;
+  /** A country code or "EU" (see flagCodeOf); null shows a globe, for regional and global plans. */
+  code: string | null;
   size?: number;
   /** Adds a white ring, for flags sitting on photos. */
   ring?: boolean;
@@ -43,9 +37,9 @@ type Props = {
  * Expo Go and on the web, needs no bundled assets, and shows the country code
  * while loading or offline.
  */
-export default function DestinationFlag({ entry, size = 36, ring = false }: Props) {
+export default function DestinationFlag({ code, size = 36, ring = false }: Props) {
   const [failed, setFailed] = useState(false);
-  const showFlag = hasFlag(entry) && !failed;
+  const showFlag = code !== null && FLAGS.has(code.toLowerCase()) && !failed;
   const frame = {
     width: size,
     height: size,
@@ -58,19 +52,19 @@ export default function DestinationFlag({ entry, size = 36, ring = false }: Prop
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.frame, frame]}>
       {showFlag ? (
         <>
-          <Text style={[styles.code, { fontSize: size * 0.3 }]}>{entry.code}</Text>
+          <Text style={[styles.code, { fontSize: size * 0.3 }]}>{code.toUpperCase()}</Text>
           <Image
-            source={{ uri: flagUri(entry.code) }}
+            source={{ uri: flagUri(code) }}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             cachePolicy="memory-disk"
-            recyclingKey={entry.code}
+            recyclingKey={code}
             transition={120}
             onError={() => setFailed(true)}
           />
         </>
-      ) : entry.kind === 'country' && entry.code ? (
-        <Text style={[styles.code, { fontSize: size * 0.3 }]}>{entry.code}</Text>
+      ) : code ? (
+        <Text style={[styles.code, { fontSize: size * 0.3 }]}>{code.toUpperCase()}</Text>
       ) : (
         <Ionicons name="globe-outline" size={size * 0.55} color={colors.blue} />
       )}

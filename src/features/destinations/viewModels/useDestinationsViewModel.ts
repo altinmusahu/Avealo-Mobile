@@ -3,10 +3,9 @@ import { useState } from 'react';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import {
   FEATURED_REGION_SLUGS,
-  hasPrices,
   inKind,
   inRegion,
-  matchesQuery,
+  matchesDestination,
   popularEntries,
   SORTS,
   sortEntries,
@@ -27,14 +26,9 @@ export function useDestinationsViewModel({ initialQuery = '', initialKind = 'all
   const [sort, setSort] = useState<SortKey>('popular');
 
   const { entries } = catalogue;
-  const priced = hasPrices(entries);
-  // "Lowest price" only makes sense when the backend sends prices.
-  const sorts = priced ? SORTS : SORTS.filter((id) => id !== 'price');
-  const activeSort = sorts.includes(sort) ? sort : 'popular';
-
   const matches = sortEntries(
-    entries.filter((entry) => inRegion(entry, region) && inKind(entry, kind) && matchesQuery(entry, query)),
-    activeSort,
+    entries.filter((entry) => inRegion(entry, region) && inKind(entry, kind) && matchesDestination(entry, query)),
+    sort,
   );
   const countries = matches.filter((entry) => entry.kind === 'country');
   const regional = matches.filter((entry) => entry.kind !== 'country');
@@ -46,12 +40,12 @@ export function useDestinationsViewModel({ initialQuery = '', initialKind = 'all
     query,
     region,
     kind,
-    sort: activeSort,
-    sorts,
+    sort,
+    sorts: SORTS,
     popular,
-    /** Europe, Balkans, Asia, Middle East, Americas, Africa, Global — in the current sort order. */
+    /** The best-known regions (FEATURED_REGION_SLUGS) — in the current sort order. */
     featuredRegional: regional.filter((entry) => FEATURED_REGION_SLUGS.has(entry.slug)),
-    /** Any other regional plans the provider sells. */
+    /** Any other regional and global plans on sale. */
     otherRegional: regional.filter((entry) => !FEATURED_REGION_SLUGS.has(entry.slug)),
     countries,
     resultCount: matches.length,

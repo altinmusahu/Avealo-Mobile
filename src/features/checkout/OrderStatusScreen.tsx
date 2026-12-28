@@ -18,8 +18,7 @@ type Tone = 'progress' | 'ok' | 'warn' | 'error';
 /** Badge style per phase; the title and body are in `t.order.phases`. */
 const TONE: Record<OrderPhase, Tone> = {
   checking: 'progress',
-  unconfirmable: 'warn',
-  unpaid: 'warn',
+  unconfirmed: 'warn',
   preparing: 'progress',
   slow: 'warn',
   ready: 'ok',
@@ -36,23 +35,8 @@ const BADGE: Record<Tone, { icon: ComponentProps<typeof Ionicons>['name']; color
 };
 
 export default function OrderStatusScreen() {
-  const params = useLocalSearchParams<{
-    orderId?: string;
-    orderNumber?: string;
-    sessionId?: string;
-    session_id?: string;
-    order?: string;
-    slug?: string;
-    planId?: string;
-  }>();
-  const vm = useOrderStatusViewModel({
-    // Deep links from Stripe use snake_case (session_id, order); in-app navigation uses camelCase.
-    orderId: params.orderId ?? params.order,
-    orderNumber: params.orderNumber,
-    sessionId: params.sessionId ?? params.session_id,
-    slug: params.slug,
-    planId: params.planId,
-  });
+  const { orderId, orderNumber } = useLocalSearchParams<{ orderId?: string; orderNumber?: string }>();
+  const vm = useOrderStatusViewModel({ orderId, orderNumber });
   const { t } = useI18n();
   const copy = { tone: TONE[vm.phase], ...t.order.phases[vm.phase] };
   const badge = BADGE[copy.tone];
@@ -72,13 +56,13 @@ export default function OrderStatusScreen() {
           </View>
           <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
           <Text accessibilityLiveRegion="polite" style={styles.body}>{body}</Text>
-          {vm.item && vm.phase !== 'unpaid' ? <Text style={styles.plan}>{vm.item.label}</Text> : null}
+          {vm.item ? <Text style={styles.plan}>{vm.item.label}</Text> : null}
 
-          {vm.phase === 'ready' && vm.esim && <InstallBlock lpa={vm.esim.lpa} />}
+          {vm.phase === 'ready' && vm.esim && <InstallBlock lpa={vm.esim.lpaString} />}
 
           <View style={styles.meta}>
             {vm.orderNumber ? <Meta label={t.order.order} value={vm.orderNumber} /> : null}
-            {vm.order && vm.phase !== 'unpaid' ? (
+            {vm.order ? (
               <Meta label={t.order.paid} value={formatMoney(vm.order.totalMinor, vm.order.currency)} />
             ) : null}
             {vm.order ? <Meta label={t.order.email} value={vm.order.email} /> : null}
@@ -92,29 +76,23 @@ export default function OrderStatusScreen() {
               <Button label={t.order.installHelp} onPress={openHelp} />
             </>
           )}
-          {vm.phase === 'unpaid' && (
-            <>
-              <Button primary label={t.common.tryAgain} onPress={vm.tryAgain} />
-              <Button label={t.order.paidCheckAgain} onPress={vm.checkAgain} />
-            </>
-          )}
           {(vm.phase === 'preparing' || vm.phase === 'checking') && (
             <Button label={t.order.goToMyEsims} onPress={vm.openMyEsims} />
           )}
-          {(vm.phase === 'slow' || vm.phase === 'unconfirmable' || vm.phase === 'refunded') && (
+          {(vm.phase === 'slow' || vm.phase === 'unconfirmed' || vm.phase === 'refunded') && (
             <>
               <Button primary label={t.order.goToMyEsims} onPress={vm.openMyEsims} />
-              {vm.phase === 'slow' && <Button label={t.order.checkAgain} onPress={vm.checkAgain} />}
+              {vm.phase !== 'refunded' && <Button label={t.order.checkAgain} onPress={vm.checkAgain} />}
             </>
           )}
           {(vm.phase === 'failed' || vm.phase === 'error') && (
             <>
-              {vm.phase === 'error' && <Button primary label={t.order.checkAgain} onPress={vm.checkAgain} />}
+              {vm.phase === 'error' && vm.canCheckAgain && <Button primary label={t.order.checkAgain} onPress={vm.checkAgain} />}
               <Button primary={vm.phase === 'failed'} label={t.common.contactSupport} onPress={openSupport} />
               <Button label={t.order.goToMyEsims} onPress={vm.openMyEsims} />
             </>
           )}
-          {vm.canViewOrder && <Button label={t.order.viewOrder} onPress={vm.viewOrder} />}
+          {vm.viewOrder && <Button label={t.order.viewOrder} onPress={vm.viewOrder} />}
           <Pressable accessibilityRole="button" onPress={vm.done} hitSlop={8}>
             <Text style={styles.link}>{t.order.backHome}</Text>
           </Pressable>

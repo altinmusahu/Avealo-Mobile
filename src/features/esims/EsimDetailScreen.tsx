@@ -3,12 +3,16 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n';
+import { Notice } from '../account/components/Notice';
 import InstallBlock from '../checkout/components/InstallBlock';
+import PaymentSheet from '../checkout/components/PaymentSheet';
 import DestinationFlag from '../destinations/components/DestinationFlag';
 import { LoadingState, MessageState } from '../destinations/components/StateViews';
 import { colors } from '../destinations/theme';
 import { StatusBadge, UsageBar } from './components/EsimParts';
-import { daysLeft, ESIM_TONE, formatData, formatDate } from './lib/esimFormat';
+import HistoryCard from './components/HistoryCard';
+import { TopUpCard, TopUpStatus } from './components/TopUpCard';
+import { daysLeft, ESIM_TONE, formatDate, planSummary } from './lib/esimFormat';
 import { useEsimDetailViewModel } from './viewModels/useEsimDetailViewModel';
 
 export default function EsimDetailScreen() {
@@ -59,13 +63,13 @@ export default function EsimDetailScreen() {
         <View style={styles.card}>
           <View style={styles.head}>
             <DestinationFlag
-              entry={{ kind: esim.flagCode ? 'country' : 'super', code: esim.flagCode ?? '' }}
+              code={esim.flagCode}
               size={52}
             />
             <View style={styles.headText}>
               <Text style={styles.name}>{esim.countryName}</Text>
               <Text style={styles.plan}>
-                {esim.planName} · {esim.dataTotalMb ? formatData(esim.dataTotalMb) : t.common.unlimited} · {t.common.days(esim.validityDays)}
+                {planSummary(esim, t)}
               </Text>
             </View>
           </View>
@@ -80,6 +84,8 @@ export default function EsimDetailScreen() {
             </>
           )}
         </View>
+
+        <TopUpStatus vm={vm.topUp} />
 
         {esim.status === 'PROVISIONING' ? (
           <View style={[styles.card, styles.center]}>
@@ -104,15 +110,21 @@ export default function EsimDetailScreen() {
           </View>
         ) : null}
 
+        <TopUpCard vm={vm.topUp} />
+
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t.esim.details}</Text>
           {esim.iccid ? <Row label="ICCID" value={esim.iccid} /> : null}
+          {esim.phoneNumber ? <Row label={t.esim.phoneNumber} value={esim.phoneNumber} /> : null}
           <Row label={t.esim.order} value={esim.orderNumber} />
           <Row label={t.esim.purchased} value={formatDate(esim.purchasedAt)} />
-          <Row label={t.esim.partner} value={esim.providerName} />
           {esim.expiresAt ? <Row label={t.esim.expires} value={formatDate(esim.expiresAt)} /> : null}
         </View>
+
+        <HistoryCard history={esim.history} downloading={vm.invoice.downloading} onInvoice={vm.invoice.download} />
       </ScrollView>
+      <Notice notice={vm.notice} />
+      <PaymentSheet {...vm.topUp.paymentSheet} />
     </SafeAreaView>
   );
 }

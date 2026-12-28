@@ -1,42 +1,44 @@
 import { getLocale } from '@/i18n';
-import { apiRequest } from '../api/apiClient';
-import type {
-  CheckoutOrder,
-  ConfirmOrderRequest,
-  StartCheckoutRequest,
-  StartCheckoutResponse,
-} from './checkoutTypes';
+import { apiRequest, sessionHeaders } from '../api/apiClient';
+import type { StartCheckoutRequest, StartPaymentResponse, StartTopUpRequest } from './checkoutTypes';
 
-/** Calls to the checkout endpoints. Both need a signed-in session. */
+/** The site picks the payment page's language from this cookie. */
+const languageCookie = () => ({ avealo_locale: getLocale() });
+
+/** Calls that start and confirm a payment. All need a signed-in session. */
 export const checkoutService = {
   /**
-   * POST /checkout/ — creates a pending order and returns Paysera's payment page.
-   * The site picks the page's language from its avealo_locale cookie.
-   * Errors: UNAUTHORIZED (401), VALIDATION_ERROR (400, e.g. acceptTerms),
-   * NOT_FOUND (404, plan no longer sold), TOO_MANY_REQUESTS (429),
-   * CHECKOUT_UNAVAILABLE (502/503), PAYMENT_GATEWAY_ERROR (502/503).
+   * POST /checkout/ — creates a pending order and returns where to pay.
+   * Errors: UNAUTHORIZED (401), VALIDATION_ERROR (400), NOT_FOUND (404, plan no longer sold),
+   * CONFLICT (409, the price has changed), TOO_MANY_REQUESTS (429), CHECKOUT_UNAVAILABLE (502/503).
    */
   startCheckout(body: StartCheckoutRequest) {
-    return apiRequest<StartCheckoutResponse>('/checkout/', {
+    return apiRequest<StartPaymentResponse>('/checkout/', { method: 'POST', body, cookies: languageCookie() });
+  },
+
+  /**
+   * POST /users/me/esims/{id}/top-ups/ — the same, for more data on an eSIM the customer has.
+   * Errors: as above, plus FORBIDDEN (403, email not verified) and TOP_UP_UNAVAILABLE (503).
+   */
+  startTopUp(esimId: string, body: StartTopUpRequest) {
+    return apiRequest<StartPaymentResponse>(`/users/me/esims/${encodeURIComponent(esimId)}/top-ups/`, {
       method: 'POST',
       body,
-      cookies: { avealo_locale: getLocale() },
+      cookies: languageCookie(),
     });
   },
 
   /**
-   * POST /checkout/confirm/ (requested from the backend) — asks Stripe whether
-   * the order was paid, advances fulfilment and returns the order with its eSIM.
-   * Safe to call repeatedly; the app polls it while the eSIM is allocated.
-   * Until it exists this throws an ApiError whose `isMissingEndpoint` is true.
+   * Opens the site's own success page (`successUrl`, from the payment page's redirect) in the
+   * background. That makes the server ask Paysera about the order straight away, without waiting
+   * for Paysera's webhook. The answer isn't used: only the order itself says whether it's paid.
    */
-  confirmOrder(body: ConfirmOrderRequest) {
-    return apiRequest<CheckoutOrder>('/checkout/confirm/', { method: 'POST', body });
+  async confirmPayment(successUrl: string) {
+    try {
+      // English is the site's unprefixed language, so this isn't redirected to another address.
+      await fetch(successUrl, { headers: { ...sessionHeaders(), 'Accept-Language': 'en' }, credentials: 'omit' });
+    } catch {
+      // The webhook confirms it instead.
+    }
   },
 };
-
-/** "Payment-free test mode": the URL is the web success page, nothing to pay. */
-export function testModeOrderId(url: string): string | null {
-  const match = url.match(/\/checkout\/success\/?\?(?:.*&)?order=([a-z0-9]+)/i);
-  return match ? match[1] : null;
-}

@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
-import { formatPrice } from '../lib/catalogueLogic';
+import { useCurrency } from '@/state/currency';
 import { colors } from '../theme';
 
 type Theme = { top: string; glow: string; glow2: string };
@@ -11,22 +11,22 @@ type Theme = { top: string; glow: string; glow2: string };
 /** One soft colour mood per featured plan; the bottom always fades into the same deep navy. */
 const THEMES: Record<string, Theme> = {
   'europe-plus': { top: '#7a5fa6', glow: '#f0b9c3', glow2: '#5b6fd0' },
-  balkans: { top: '#9b6f66', glow: '#f2b08f', glow2: '#6a6fc4' },
   'asia-pacific': { top: '#4c8a80', glow: '#9fd8a8', glow2: '#4f66c2' },
   'middle-east': { top: '#a27c55', glow: '#f5c77e', glow2: '#7a5fb8' },
-  americas: { top: '#8285cc', glow: '#c3aef5', glow2: '#4b6bd0' },
+  'north-america': { top: '#8285cc', glow: '#c3aef5', glow2: '#4b6bd0' },
+  'latin-america': { top: '#9b6f66', glow: '#f2b08f', glow2: '#6a6fc4' },
   africa: { top: '#a06a48', glow: '#f7a35c', glow2: '#5e64c0' },
   global: { top: '#3f64a8', glow: '#74dcd3', glow2: '#7a5fd0' },
 };
 const FALLBACK_THEMES = Object.values(THEMES);
 
-/** Big faded letters behind the title; Global gets a globe instead. */
+/** Big faded letters behind the title; global plans and regions not listed here get a globe. */
 const WATERMARKS: Record<string, string> = {
   'europe-plus': 'EU',
-  balkans: 'BK',
   'asia-pacific': 'AS',
   'middle-east': 'ME',
-  americas: 'AM',
+  'north-america': 'NA',
+  'latin-america': 'LA',
   africa: 'AF',
 };
 
@@ -37,16 +37,15 @@ type Props = { entry: CatalogueEntry; index: number; onPress: () => void };
 /** Featured regional / global plan: mesh-gradient card with a large watermark. */
 export default function RegionHighlightCard({ entry, index, onPress }: Props) {
   const { t, intl } = useI18n();
+  const { price } = useCurrency();
   const theme = THEMES[entry.slug] ?? FALLBACK_THEMES[index % FALLBACK_THEMES.length];
-  const watermark = entry.kind === 'global' ? null : (WATERMARKS[entry.slug] ?? entry.code);
+  const watermark = WATERMARKS[entry.slug] ?? null;
   // SVG ids are global on the web, so each card needs its own.
   const id = entry.slug.replace(/[^a-z0-9]/gi, '');
   const eyebrow = [
-    entry.countryCount ? t.common.countries(entry.countryCount) : null,
+    t.common.countries(entry.countries),
     entry.kind === 'global' ? t.catalogue.globalEsim : t.catalogue.regionalEsim,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].join(' · ');
 
   return (
     <Pressable
@@ -89,7 +88,7 @@ export default function RegionHighlightCard({ entry, index, onPress }: Props) {
         <Text numberOfLines={1} style={styles.name}>{entry.name}</Text>
         <View style={styles.cta}>
           <Text style={styles.ctaLabel}>
-            {entry.priceFrom !== null ? t.common.From(formatPrice(entry.priceFrom)) : t.catalogue.explorePlans}
+            {entry.fromPriceMinor !== null ? t.common.From(price(entry.fromPriceMinor)) : t.catalogue.explorePlans}
           </Text>
           <Ionicons name="arrow-forward" size={16} color={colors.white} />
         </View>

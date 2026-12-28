@@ -7,9 +7,10 @@ import { formatDate, formatMoney, useI18n } from '@/i18n';
 import type { OrderDetail, OrderLine, OrderLineEsim } from '@/services/account/accountTypes';
 import DestinationFlag from '../destinations/components/DestinationFlag';
 import { LoadingState, MessageState } from '../destinations/components/StateViews';
+import { daysLabel, planSizeLabel } from '../destinations/lib/catalogueLogic';
 import { colors } from '../destinations/theme';
 import { StatusBadge } from '../esims/components/EsimParts';
-import { ESIM_TONE, formatData, ORDER_TONE } from '../esims/lib/esimFormat';
+import { ESIM_TONE, ORDER_TONE } from '../esims/lib/esimFormat';
 import AccountScaffold from './components/AccountScaffold';
 import { isPreparing, useOrderDetailViewModel } from './viewModels/useOrderDetailViewModel';
 
@@ -102,7 +103,7 @@ function ItemCard({ item, vm }: { item: OrderLine; vm: ViewModel }) {
   return (
     <View style={styles.card}>
       <View style={styles.itemHead}>
-        {item.flagCode ? <DestinationFlag entry={{ kind: 'country', code: item.flagCode }} size={40} /> : null}
+        <DestinationFlag code={item.flagCode} size={40} />
         <View style={styles.flex}>
           <Text style={styles.itemLabel}>{item.label}</Text>
           <Text style={styles.muted}>{item.countryName}</Text>
@@ -110,8 +111,8 @@ function ItemCard({ item, vm }: { item: OrderLine; vm: ViewModel }) {
       </View>
 
       <View style={styles.facts}>
-        <Fact label={d.data} value={item.dataTotalMb === null ? t.common.unlimited : formatData(item.dataTotalMb)} />
-        <Fact label={d.validity} value={t.common.days(item.validityDays)} />
+        <Fact label={d.data} value={planSizeLabel(item.dataTotalMb, t)} />
+        <Fact label={d.validity} value={daysLabel(item.validityDays, t)} />
       </View>
 
       {item.esim ? (
@@ -141,6 +142,12 @@ function ItemCard({ item, vm }: { item: OrderLine; vm: ViewModel }) {
               <Text style={styles.stateText}>{d.preparingBody}</Text>
             </>
           )}
+        </View>
+      ) : item.status === 'FULFILLED' ? (
+        // Delivered without an eSIM of its own: a top-up.
+        <View style={styles.state}>
+          <Ionicons name="checkmark-circle-outline" size={22} color={colors.success} />
+          <Text style={styles.stateText}>{d.topUpAdded}</Text>
         </View>
       ) : null}
     </View>

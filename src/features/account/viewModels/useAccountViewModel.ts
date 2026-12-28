@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { getMessages, useI18n } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
 import { accountService } from '@/services/account/accountService';
+import { useCurrency } from '@/state/currency';
 import { useSession } from '@/state/session';
 import { errorMessage } from '../../destinations/viewModels/useCatalogue';
 import { isCurrent } from '../../esims/lib/esimFormat';
@@ -16,7 +17,8 @@ export function useAccountViewModel() {
   const { user, updateUser, signOut } = useSession();
   // Re-render in a new language (member-since date, version line).
   const { t } = useI18n();
-  /** null = unknown (the eSIM endpoint isn't on the backend yet, or it failed). */
+  const { chosen: currency } = useCurrency();
+  /** null = unknown (not loaded yet, or it failed). */
   const [activeEsims, setActiveEsims] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -45,7 +47,6 @@ export function useAccountViewModel() {
     }, []),
   );
 
-
   return {
     user,
     error,
@@ -53,7 +54,7 @@ export function useAccountViewModel() {
     signingOut,
     activeEsims,
     memberSince: user ? memberSince(user.createdAt) : '',
-    preferencesSummary: user ? `${languageLabel(user.locale)} · ${user.preferredCurrency}` : '',
+    preferencesSummary: user ? `${languageLabel(user.locale)} · ${currency}` : '',
     version: t.account.version(
       Constants.expoConfig?.version ?? '—',
       Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Web',

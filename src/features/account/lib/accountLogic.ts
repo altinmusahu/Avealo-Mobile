@@ -1,7 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Alert, Platform } from 'react-native';
 import { formatMonthYear, getMessages, LOCALE_META, LOCALES, type Messages, siteUrl, toLocale } from '@/i18n';
-import type { Currency, User } from '@/services/auth/authTypes';
+import type { User } from '@/services/auth/authTypes';
 
 /** "Altin Musa" → "AM"; no name → first letter of the email (as on the web). */
 export function initials(name: string | null, email: string) {
@@ -20,9 +20,6 @@ export function nameParts(user: Pick<User, 'name' | 'firstName' | 'lastName'>) {
 
 /** The languages the app and the backend support, each in its own name ("Deutsch"). */
 export const LANGUAGES = LOCALES.map((value) => ({ value, label: LOCALE_META[value].nativeName }));
-
-/** Currency codes; their names are in `t.preferences.currencies`. */
-export const CURRENCIES: readonly Currency[] = ['EUR', 'USD', 'GBP', 'CHF'];
 
 export const languageLabel = (locale: string) => {
   const code = toLocale(locale);
@@ -98,7 +95,6 @@ export const SITE_LINKS = {
   contact: '/contact/',
   terms: '/terms-and-conditions/',
   privacy: '/privacy-policy/',
-  esimsOnWeb: '/account/esims/',
 } as const;
 
 /** Opens the page in the app's language (/de/faq/ …). */

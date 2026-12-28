@@ -1,6 +1,6 @@
 /**
- * Mirrors the web app's public catalogue types (../Avealo/lib/catalogue.ts).
- * Keep the two in sync: the API returns these shapes as JSON.
+ * The public catalogue as the API sends it
+ * (../Avealo/server/modules/catalogue/public.ts). Keep the two in sync.
  */
 
 export type RegionId =
@@ -16,78 +16,41 @@ export type RegionId =
 /** country = one country · super = regional plan · global = worldwide plan */
 export type PlanKind = 'country' | 'super' | 'global';
 
-/** Only "covered" may be shown as working; "pending" shows as "Awaiting confirmation". */
-export type CoverageStatus = 'covered' | 'excluded' | 'pending';
-
-export type CoverageCountry = {
-  name: string;
-  /** ISO 3166-1 alpha-2, or "XK" for Kosovo. */
-  code: string;
-  status: CoverageStatus;
-  networks?: string[];
-  technology?: string;
-};
-
-export type FaqItem = { question: string; answer: string };
-
+/** One item of GET /catalogue/. The list is in order of popularity. */
 export type CatalogueEntry = {
   slug: string;
   name: string;
-  /** Two-letter code ("CH", "EU"); empty for some provider regions. */
-  code: string;
-  heroCode?: string;
-  region: RegionId;
+  /** ISO 3166-1 alpha-2, or "XK" for Kosovo; null for regional and global plans. */
+  countryCode: string | null;
   kind: PlanKind;
-  /** Lower = more popular. */
-  rank: number;
-  /** null with live provider data. */
-  priceFrom: string | null;
-  providerSlug?: string;
-  countryCount?: string;
-  tagline?: string;
-  intro?: string;
-  faqs?: FaqItem[];
-  coverage?: CoverageCountry[];
+  region: RegionId;
+  /** How many countries it covers. */
+  countries: number;
+  /** The cheapest plan in US cents; null when unknown. */
+  fromPriceMinor: number | null;
+  currency: 'USD';
 };
+
+/** A country the destination covers, with the networks used there by any of its plans. */
+export type CoverageCountry = { code: string; name: string; networks: string[] };
 
 export type PlanOption = {
-  /** "P123" (country) or "R123" (regional / global) for live plans. */
+  /** "esim-180-1024mb-7d" */
   id: string;
-  /** null = unlimited */
-  dataGb: number | null;
-  validityDays: number;
-  /** Retail price in US dollars, e.g. "12.90". */
-  price: string;
-  mostPicked?: boolean;
-  details?: {
-    name: string;
-    kind: 'data' | 'number';
-    network: string | null;
-    hotspot: boolean | null;
-    fairUse: string | null;
-    terms: string[];
-  };
+  /** The API's own (English) description, e.g. "1 GB, 7 days". */
+  name: string | null;
+  /** null = unlimited data. */
+  dataMb: number | null;
+  /** null = never expires. Not the same as unlimited data. */
+  validityDays: number | null;
+  /** Comes with a phone number, calls and SMS. */
+  includesCalls: boolean;
+  /** The networks this very plan uses, in all its countries. Empty = not confirmed yet. */
+  networks: string[];
+  /** US cents: what the customer is charged. */
+  priceMinor: number;
+  currency: 'USD';
 };
 
-/** GET /catalogue/ */
-export type CatalogueResponse = {
-  entries: CatalogueEntry[];
-  /** true when the provider catalogue failed to load server-side. */
-  unavailable: boolean;
-};
-
-/** GET /catalogue/{slug}/plans/ */
-export type DestinationPlansResponse = {
-  entry: CatalogueEntry;
-  /** null when the provider failed to return plans for this destination. */
-  plans: PlanOption[] | null;
-};
-
-/**
- * Where the data came from. "mock" = the API endpoint doesn't exist yet, so the
- * service returned the built-in sample catalogue. Mock plans can't be bought.
- */
-export type DataSource = 'live' | 'mock';
-
-export type Catalogue = CatalogueResponse & { source: DataSource };
-export type DestinationPlans = DestinationPlansResponse & { source: DataSource };
+/** GET /catalogue/{slug}/ */
+export type Destination = CatalogueEntry & { coverage: CoverageCountry[]; plans: PlanOption[] };

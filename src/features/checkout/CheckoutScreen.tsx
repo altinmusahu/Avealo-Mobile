@@ -3,19 +3,22 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n';
+import { useCurrency } from '@/state/currency';
+import ChargedInDollars from '../currency/ChargedInDollars';
 import DestinationFlag from '../destinations/components/DestinationFlag';
 import { LoadingState, MessageState } from '../destinations/components/StateViews';
-import { daysLabel, formatPrice, kindLabel, planFacts, planSizeLabel } from '../destinations/lib/catalogueLogic';
+import { daysLabel, flagCodeOf, kindLabel, planFacts, planSizeLabel } from '../destinations/lib/catalogueLogic';
 import { colors } from '../destinations/theme';
 import PaymentSheet from './components/PaymentSheet';
 import { useCheckoutViewModel } from './viewModels/useCheckoutViewModel';
 
-/** Confirm screen: what you're buying, terms when needed, then pay on Stripe. */
+/** Confirm screen: what you're buying and what it costs, then pay on Paysera's page. */
 export default function CheckoutScreen() {
   const { slug, planId } = useLocalSearchParams<{ slug: string; planId: string }>();
   const router = useRouter();
   const vm = useCheckoutViewModel(slug, planId);
   const { t } = useI18n();
+  const { price, usdPrice } = useCurrency();
 
   const header = (
     <View style={styles.topBar}>
@@ -65,7 +68,7 @@ export default function CheckoutScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <View style={styles.summaryHead}>
-            <DestinationFlag entry={entry} size={46} />
+            <DestinationFlag code={flagCodeOf(entry)} size={46} />
             <View style={styles.summaryText}>
               <Text style={styles.kind}>{kindLabel(entry, t)}</Text>
               <Text style={styles.destination}>{entry.name}</Text>
@@ -73,10 +76,9 @@ export default function CheckoutScreen() {
           </View>
           <View style={styles.planBox}>
             <View>
-              <Text style={styles.planSize}>{planSizeLabel(plan.dataGb, t)}</Text>
+              <Text style={styles.planSize}>{planSizeLabel(plan.dataMb, t)}</Text>
               <Text style={styles.planDays}>{daysLabel(plan.validityDays, t)}</Text>
             </View>
-            {plan.details?.name ? <Text style={styles.planName}>{plan.details.name}</Text> : null}
           </View>
           {facts.map((fact) => (
             <View key={fact.label} style={styles.fact}>
@@ -89,36 +91,12 @@ export default function CheckoutScreen() {
           ))}
         </View>
 
-        {vm.needsTerms && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t.checkout.termsTitle}</Text>
-            <Text style={styles.muted}>{t.checkout.termsBody}</Text>
-            {vm.terms.map((term) => (
-              <View key={term} style={styles.term}>
-                <Text style={styles.bullet}>•</Text>
-                <Text style={styles.termText}>{term}</Text>
-              </View>
-            ))}
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: vm.acceptTerms }}
-              onPress={vm.toggleAcceptTerms}
-              style={styles.acceptRow}
-            >
-              <View style={[styles.checkbox, vm.acceptTerms && styles.checkboxOn, vm.termsError && styles.checkboxError]}>
-                {vm.acceptTerms && <Ionicons name="checkmark" size={16} color={colors.white} />}
-              </View>
-              <Text style={styles.acceptText}>{t.checkout.acceptTerms}</Text>
-            </Pressable>
-            {vm.termsError ? <Text style={styles.errorText}>{vm.termsError}</Text> : null}
-          </View>
-        )}
-
         <View style={styles.card}>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>{t.checkout.total}</Text>
-            <Text style={styles.total}>{formatPrice(plan.price)}</Text>
+            <Text style={styles.total}>{price(plan.priceMinor)}</Text>
           </View>
+          <ChargedInDollars usdMinor={plan.priceMinor} />
           <View style={styles.secure}>
             <Ionicons name="lock-closed-outline" size={15} color={colors.muted} />
             <Text style={styles.secureText}>{t.checkout.secure}</Text>
@@ -153,18 +131,13 @@ export default function CheckoutScreen() {
           ) : (
             <>
               <Ionicons name="card-outline" size={19} color={colors.white} />
-              <Text style={styles.payLabel}>{t.checkout.pay(formatPrice(plan.price))}</Text>
+              <Text style={styles.payLabel}>{t.checkout.pay(usdPrice(plan.priceMinor))}</Text>
             </>
           )}
         </Pressable>
       </View>
 
-      <PaymentSheet
-        url={vm.paymentUrl}
-        onPaid={vm.paymentPaid}
-        onCancelled={vm.paymentCancelled}
-        onDismiss={vm.paymentDismissed}
-      />
+      <PaymentSheet {...vm.paymentSheet} />
     </SafeAreaView>
   );
 }
@@ -177,7 +150,6 @@ const styles = StyleSheet.create({
   topTitle: { color: colors.navy, fontSize: 17, fontWeight: '700' },
   content: { padding: 16, gap: 14 },
   card: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 12 },
-  cardTitle: { color: colors.navy, fontSize: 17, fontWeight: '700' },
   summaryHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   summaryText: { flex: 1 },
   kind: { color: colors.muted, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
@@ -185,28 +157,9 @@ const styles = StyleSheet.create({
   planBox: { backgroundColor: colors.paper, borderRadius: 16, padding: 14, gap: 6 },
   planSize: { color: colors.navy, fontSize: 26, fontWeight: '700' },
   planDays: { color: colors.muted, fontSize: 14 },
-  planName: { color: colors.muted, fontSize: 12 },
   fact: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   factText: { flex: 1, color: colors.navy, fontSize: 13, lineHeight: 19 },
   factLabel: { fontWeight: '700' },
-  muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  term: { flexDirection: 'row', gap: 8 },
-  bullet: { color: colors.muted, fontSize: 13 },
-  termText: { flex: 1, color: colors.navy, fontSize: 13, lineHeight: 19 },
-  acceptRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: colors.faint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxOn: { backgroundColor: colors.blue, borderColor: colors.blue },
-  checkboxError: { borderColor: colors.danger },
-  acceptText: { color: colors.navy, fontSize: 14, fontWeight: '600' },
-  errorText: { color: colors.danger, fontSize: 13 },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   totalLabel: { color: colors.muted, fontSize: 14 },
   total: { color: colors.navy, fontSize: 26, fontWeight: '700' },

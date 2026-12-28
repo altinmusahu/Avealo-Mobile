@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { countryMapService } from '@/services/catalogue/countryMapService';
-import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import { capitalFor, hasCountryMap, type Capital } from '../lib/countryMaps';
 
 export type CountryMapState =
@@ -10,9 +9,9 @@ export type CountryMapState =
   | { status: 'ready'; d: string; capital: Capital | null; cached: boolean };
 
 /** The outline and capital for a destination's hero map. */
-export function useCountryMap(entry: Pick<CatalogueEntry, 'kind' | 'code'>): CountryMapState {
-  const code = entry.code.toLowerCase();
-  const eligible = hasCountryMap(entry);
+export function useCountryMap(countryCode: string | null): CountryMapState {
+  const code = countryCode?.toLowerCase() ?? '';
+  const eligible = hasCountryMap(countryCode);
   // Already in memory (e.g. coming back to the screen): render it straight away, no fade.
   const [loaded, setLoaded] = useState<{ code: string; d: string | null; cached: boolean } | null>(() => {
     const peeked = eligible ? countryMapService.peek(code) : undefined;

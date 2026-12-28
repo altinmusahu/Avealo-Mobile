@@ -1,49 +1,63 @@
 import { useState } from 'react';
 import { getMessages, setAppLocale, toLocale, type Locale } from '@/i18n';
 import { accountService } from '@/services/account/accountService';
-import type { Currency } from '@/services/auth/authTypes';
+import type { DisplayCurrency } from '@/services/currency/currencyTypes';
+import { useCurrency } from '@/state/currency';
 import { useSession } from '@/state/session';
 import { errorMessage } from '../../destinations/viewModels/useCatalogue';
 import { useNotice } from '../components/Notice';
 
-type Field = 'locale' | 'preferredCurrency';
-
 /** Language and currency: each saves as soon as it's picked, and rolls back if the save fails. */
 export function usePreferencesViewModel() {
   const { user, updateUser } = useSession();
-  /** Picked but not yet confirmed by the server. */
-  const [pending, setPending] = useState<Partial<Record<Field, string>>>({});
+  const { chosen, currency, choose } = useCurrency();
+  /** The language picked but not yet confirmed by the server. */
+  const [pendingLocale, setPendingLocale] = useState<Locale | null>(null);
+  const [saving, setSaving] = useState(false);
   const { notice, show } = useNotice();
 
-  async function update(field: Field, value: string) {
-    if (!user || pending[field] !== undefined || user[field] === value) return;
-    setPending((prev) => ({ ...prev, [field]: value }));
+  async function setLocale(value: Locale) {
+    if (!user || saving || user.locale === value) return;
+    setSaving(true);
+    setPendingLocale(value);
     // The app switches language at once; the account follows.
-    if (field === 'locale') setAppLocale(value);
+    setAppLocale(value);
     try {
-      const next = await accountService.updateProfile(
-        field === 'locale' ? { locale: value } : { preferredCurrency: value as Currency },
-      );
-      updateUser(next);
+      updateUser(await accountService.updateProfile({ locale: value }));
       // Read at call time, so the message is in the language just picked.
-      const t = getMessages().preferences;
-      show(field === 'locale' ? t.languageSaved : t.currencySaved);
+      show(getMessages().preferences.languageSaved);
     } catch (err) {
-      // Rollback: dropping the pending value shows the saved one again.
-      if (field === 'locale') setAppLocale(user.locale);
+      setAppLocale(user.locale);
       show(errorMessage(err), 'error');
     } finally {
-      setPending((prev) => ({ ...prev, [field]: undefined }));
+      setPendingLocale(null);
+      setSaving(false);
+    }
+  }
+
+  async function setCurrency(value: DisplayCurrency) {
+    // Compared with the saved value, so an old "GBP" account can really save EUR.
+    if (!user || saving || user.preferredCurrency === value) return;
+    setSaving(true);
+    try {
+      await choose(value);
+      show(getMessages().preferences.currencySaved);
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   return {
     /** Unknown or old values ("sq") show as English, like the server's default. */
-    locale: toLocale(pending.locale ?? user?.locale) ?? ('en' satisfies Locale),
-    currency: (pending.preferredCurrency ?? user?.preferredCurrency ?? 'EUR') as Currency,
-    saving: pending.locale !== undefined || pending.preferredCurrency !== undefined,
+    locale: pendingLocale ?? toLocale(user?.locale) ?? ('en' satisfies Locale),
+    currency: chosen,
+    /** Prices are in dollars for now, because the chosen currency's exchange rate isn't known. */
+    rateMissing: currency !== chosen,
+    saving,
     notice,
-    setLocale: (value: Locale) => update('locale', value),
-    setCurrency: (value: Currency) => update('preferredCurrency', value),
+    setLocale,
+    setCurrency,
   };
 }

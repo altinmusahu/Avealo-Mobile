@@ -7,7 +7,6 @@
  *
  *   cp ../Avealo/lib/map-capitals.json src/features/destinations/lib/mapCapitals.json
  */
-import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 import capitals from './mapCapitals.json';
 
 export type Capital = { name: string; x: number; y: number };
@@ -18,5 +17,5 @@ const CAPITALS = capitals as Record<string, Capital | undefined>;
 export const capitalFor = (code: string): Capital | null => CAPITALS[code.toLowerCase()] ?? null;
 
 /** Only single countries get a map; regional and global plans show a globe. */
-export const hasCountryMap = (entry: Pick<CatalogueEntry, 'kind' | 'code'>) =>
-  entry.kind === 'country' && /^[a-z]{2}$/i.test(entry.code);
+export const hasCountryMap = (countryCode: string | null): countryCode is string =>
+  countryCode !== null && /^[a-z]{2}$/i.test(countryCode);

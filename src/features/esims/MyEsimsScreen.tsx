@@ -17,17 +17,13 @@ import type { EsimSummary } from '@/services/account/accountTypes';
 import { formatMoney } from '../checkout/lib/esimInstall';
 import DestinationFlag from '../destinations/components/DestinationFlag';
 import { LoadingState, MessageState } from '../destinations/components/StateViews';
+import { planSizeLabel } from '../destinations/lib/catalogueLogic';
 import { colors } from '../destinations/theme';
 import BottomNavigation from '../navigation/BottomNavigation';
 import Logo from '../welcome/Logo';
 import { StatusBadge, UsageBar } from './components/EsimParts';
-import { daysLeft, ESIM_TONE, formatData, formatDate, ORDER_TONE } from './lib/esimFormat';
+import { daysLeft, ESIM_TONE, formatDate, planSummary, validityText, ORDER_TONE } from './lib/esimFormat';
 import { useMyEsimsViewModel } from './viewModels/useMyEsimsViewModel';
-
-const flagEntry = (esim: EsimSummary) => ({
-  kind: esim.flagCode ? ('country' as const) : ('super' as const),
-  code: esim.flagCode ?? '',
-});
 
 export default function MyEsimsScreen() {
   const vm = useMyEsimsViewModel();
@@ -64,16 +60,6 @@ export default function MyEsimsScreen() {
         <View style={styles.content}>
           {vm.loading ? (
             <View style={styles.panel}><LoadingState label={t.esims.loading} /></View>
-          ) : vm.unavailable ? (
-            <View style={styles.panel}>
-              <MessageState
-                icon="phone-portrait-outline"
-                title={t.esims.comingTitle}
-                body={t.esims.comingBody}
-                actionLabel={t.esims.openOnWeb}
-                onAction={vm.openOnWeb}
-              />
-            </View>
           ) : vm.error ? (
             <View style={styles.panel}>
               <MessageState title={t.esims.loadFailed} body={vm.error} actionLabel={t.common.tryAgain} onAction={vm.retry} />
@@ -166,11 +152,11 @@ function FeaturedCard({ esim, onPress }: { esim: EsimSummary; onPress: () => voi
       style={({ pressed }) => [styles.featured, pressed && styles.pressed]}
     >
       <View style={styles.featuredHead}>
-        <DestinationFlag entry={flagEntry(esim)} size={48} />
+        <DestinationFlag code={esim.flagCode} size={48} />
         <View style={styles.featuredInfo}>
           <Text numberOfLines={1} style={styles.featuredName}>{esim.countryName}</Text>
           <Text style={styles.featuredPlan}>
-            {esim.planName} · {esim.dataTotalMb ? formatData(esim.dataTotalMb) : t.common.unlimited} · {t.common.days(esim.validityDays)}
+            {planSummary(esim, t)}
           </Text>
         </View>
         <StatusBadge label={status.label} tone={status.tone} />
@@ -209,11 +195,11 @@ function EsimRow({ esim, onPress }: { esim: EsimSummary; onPress: () => void }) 
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <DestinationFlag entry={flagEntry(esim)} size={40} />
+      <DestinationFlag code={esim.flagCode} size={40} />
       <View style={styles.rowInfo}>
         <Text numberOfLines={1} style={styles.rowName}>{esim.countryName}</Text>
         <Text numberOfLines={1} style={styles.rowMeta}>
-          {esim.dataTotalMb ? formatData(esim.dataTotalMb) : t.common.unlimited} · {t.common.days(esim.validityDays)}
+          {planSizeLabel(esim.dataTotalMb, t)} · {validityText(esim, t)}
         </Text>
       </View>
       <StatusBadge label={status.label} tone={status.tone} />

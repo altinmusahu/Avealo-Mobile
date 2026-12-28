@@ -28,9 +28,18 @@ Run `npm run build:web` to export the production site to `dist/`. Run `npx expo 
 ## Project structure
 
 - `src/app/` contains file-based routes and the root layout. `src/app/api/[...path]+api.ts` forwards the web build's API calls to avealo.com (no CORS in the browser).
-- `src/features/<feature>/` holds each feature's screens, `components/`, `viewModels/` (hooks with the screen's state and actions) and `lib/` (pure helpers): `auth`, `home`, `destinations`, `checkout`, `esims`.
-- `src/services/` calls the API, one folder per area (`api`, `auth`, `catalogue`, `checkout`, `account`). Screens never call `fetch` themselves: page → viewModel → service.
+- `src/features/<feature>/` holds each feature's screens, `components/`, `viewModels/` (hooks with the screen's state and actions) and `lib/` (pure helpers): `welcome`, `auth`, `home`, `destinations`, `checkout`, `esims`, `account`, `currency`, `navigation`.
+- `src/services/` calls the API, one folder per area (`api`, `auth`, `catalogue`, `checkout`, `account`, `currency`). Screens never call `fetch` themselves: screen → viewModel → service.
+- `src/state/` holds what the whole app shares: the session and the display currency.
+- `src/i18n/messages/` has every text in English, German, French, Italian and Spanish. `en.ts` is the source; a text missing in another language fails the typecheck.
 - The API URL lives in `app.json` → `expo.extra.apiUrl`.
 - Use component state for screen-local behavior and extract shared code when another feature needs it.
+
+## Prices, currency and payment
+
+- The app only talks to the Avealo API (`https://avealo.com/api`, code in `../Avealo`), and there is no sample data: when the API can't be reached, screens show an error with a retry.
+- Catalogue and top-up prices are whole US cents. `useCurrency().price()` shows them in the customer's currency (EUR, USD or CHF) with the rates from `GET /api/currency/rates/`. Without a usable rate, prices show in US dollars.
+- Customers are always charged in US dollars, so pay buttons use `usdPrice()`. Past orders and invoices keep their own amount and currency.
+- Plans and top-ups are paid on Paysera's page, inside the app on phones and in a new tab on the web. Its redirect back proves nothing: the app asks the API whether the order is paid.
 
 Run `npm run lint` and `npm run typecheck` before committing.

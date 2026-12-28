@@ -101,32 +101,35 @@ export function formatMonthYear(iso: string, locale?: Locale) {
   return new Date(iso).toLocaleDateString(intlTag(locale), { month: 'long', year: 'numeric' });
 }
 
+type CurrencyDisplay = 'narrowSymbol' | 'code';
+
 /** "$4.50" / "4,50 $" rather than en-GB's "US$4.50". */
-function currencyFormat(currency: string, locale?: Locale) {
+function currencyFormat(currency: string, locale: Locale | undefined, currencyDisplay: CurrencyDisplay) {
   try {
-    return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency, currencyDisplay: 'narrowSymbol' });
+    return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency, currencyDisplay });
   } catch {
     // Engines without narrowSymbol.
     return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency });
   }
 }
 
-/** Amounts in minor units (cents) with their ISO currency. */
-export function formatMoney(minor: number, currency: string, locale?: Locale) {
+/** Amounts in minor units (cents) with their ISO currency. "code" writes "USD 4.50" instead of "$4.50". */
+export function formatMoney(
+  minor: number,
+  currency: string,
+  locale?: Locale,
+  currencyDisplay: CurrencyDisplay = 'narrowSymbol',
+) {
   try {
-    return currencyFormat(currency, locale).format(minor / 100);
+    return currencyFormat(currency, locale, currencyDisplay).format(minor / 100);
   } catch {
     return `${currency} ${(minor / 100).toFixed(2)}`;
   }
 }
 
-/** Catalogue prices: decimal strings in US dollars ("4.50"). */
-export function formatPrice(price: string, locale?: Locale) {
-  const value = Number(price);
-  if (!Number.isFinite(value)) return `$${price}`;
-  try {
-    return currencyFormat('USD', locale).format(value);
-  } catch {
-    return `$${price}`;
-  }
+/** 100 → "100 MB", 1536 → "1.5 GB" ("1,5 Go" in French). */
+export function formatData(mb: number, locale: Locale = current) {
+  const t = MESSAGES[locale].catalogue;
+  if (mb < 1024) return t.mb(Math.round(mb));
+  return t.gb(new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format(mb / 1024));
 }

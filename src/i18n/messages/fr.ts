@@ -28,6 +28,8 @@ export const fr: Messages = {
     tooManyAttemptsIn: (seconds) => `Trop de tentatives. Réessayez dans ${seconds} secondes.`,
     waitSeconds: (n) => `${n} ${plural(n, 'seconde', 'secondes')}`,
     waitMinutes: (n) => `${n} ${plural(n, 'minute', 'minutes')}`,
+    noExpiry: 'Sans expiration',
+    chargedInUsd: (price) => `Facturé ${price} (dollars américains), converti au taux du jour`,
   },
 
   tabs: {
@@ -142,15 +144,28 @@ export const fr: Messages = {
     noneAvailable: 'Aucun forfait disponible pour le moment.',
     seeAll: 'Tout voir',
     seeAllLabel: (title) => `Tout voir : ${title}`,
+    unlimited: {
+      eyebrow: 'Données illimitées',
+      title: 'Ne comptez plus vos gigas.',
+      titleAccent: 'Passez à l’illimité.',
+      lead: 'Cartes, appels vidéo, stories et streaming pendant tout le voyage. Choisissez vos jours, payez une seule fois et oubliez les Go restants.',
+      benefits: [
+        'Aucun quota de Go à épuiser',
+        'Un seul prix pour tous vos jours',
+        'Gardez votre numéro sur votre SIM habituelle',
+      ],
+      tripLength: 'Combien de temps partez-vous ?',
+      dataOnly: '∞ GB',
+      withCalls: '∞ GB + appels et SMS',
+      seeAll: 'Voir toutes les destinations',
+      note: 'Disponible pour certaines destinations. Le débit dépend du réseau local, dont les règles d’usage raisonnable peuvent s’appliquer.',
+    },
   },
 
   catalogue: {
     loading: 'Chargement des destinations…',
     loadFailed: 'Impossible de charger les destinations',
     unavailable: 'Le catalogue eSIM est temporairement indisponible',
-    pullToRetry: 'Tirez vers le bas pour réessayer.',
-    preview:
-      'Catalogue d’aperçu avec des prix d’exemple. Les vrais forfaits et l’achat arriveront quand l’API du catalogue sera prête.',
     regions: {
       all: 'Tout',
       europe: 'Europe',
@@ -186,7 +201,6 @@ export const fr: Messages = {
     sortBy: (label) => `Trier par : ${label}`,
     regionalEsim: 'eSIM régionale',
     globalEsim: 'eSIM mondiale',
-    includes: (list) => `Comprend ${list}`,
     seePlans: 'Voir les forfaits',
     explorePlans: 'Découvrir les forfaits',
     exploreLabel: (name, details) => `${name}, ${details}. Découvrir les forfaits`,
@@ -197,7 +211,7 @@ export const fr: Messages = {
   destinations: {
     title: 'Destinations',
     subtitle: 'eSIM par pays, régionales et mondiales',
-    searchPlaceholder: 'Pays ou étapes : Italie, France',
+    searchPlaceholder: 'Rechercher un pays ou une région',
     popular: 'Populaires',
     regional: 'Régional et mondial',
     regionalNote: 'Une eSIM pour plusieurs pays',
@@ -217,48 +231,45 @@ export const fr: Messages = {
     loadFailed: 'Impossible de charger cette destination',
     capital: (name, capital) => `${name}, capitale ${capital}`,
     choosePlan: 'Choisissez votre forfait',
-    plansUnavailable: 'Les forfaits sont temporairement indisponibles. Tirez vers le bas pour réessayer.',
+    plansUnavailable: 'Les forfaits sont temporairement indisponibles.',
     noPlans: 'Aucun forfait n’est disponible pour cette destination pour le moment.',
     planDetails: 'Détails du forfait',
     notConfirmed: 'Pas encore confirmé',
     coverage: 'Couverture',
     showFewer: 'Afficher moins',
     showAll: (n) => `Afficher les ${n} pays`,
-    pendingNote: 'Les pays marqués « En attente de confirmation » sont encore en cours de confirmation avec notre partenaire réseau.',
     questions: 'Questions',
-    previewOnly: 'Aperçu uniquement',
     buy: 'Acheter l’eSIM',
-    withCalls: ', avec appels',
-    callsAndNumber: ' · Appels et numéro',
-    mostPicked: 'Le plus choisi',
-    coverageStatus: { covered: 'Couvert', pending: 'En attente de confirmation', excluded: 'Non inclus' },
+    withCalls: ', avec numéro de téléphone, appels et SMS',
     introCountry: (name) =>
       `${name} : soyez en ligne partout dès l’atterrissage. Installez-la chez vous, activez-la à l’arrivée et gardez votre numéro pour les appels et les SMS.`,
     introRegional: (count, regionPhrase) =>
       `Une eSIM pour ${count} ${regionPhrase}. Passez les frontières sans changer de forfait.`,
-    manyCountries: 'de nombreux pays',
+    duration: 'Durée ou données illimitées',
+    unlimitedData: 'Données illimitées',
+    callsIncluded: 'Numéro, appels et SMS',
+    worksOnNetworks: (n) => `Fonctionne sur ${n} réseaux`,
+    covered: 'Couvert',
+    searchCountries: 'Vérifier un pays de votre itinéraire',
+    countryNotCovered: (query) => `« ${query} » ne figure pas dans la liste des pays de cette destination.`,
+    coverageNetworksNote: 'Les réseaux indiqués ici concernent la destination dans son ensemble. Ceux de votre forfait figurent dans les détails du forfait.',
   },
 
   facts: {
     aCoveredCountry: 'un pays couvert',
-    allowed: 'Autorisé',
-    notAllowed: 'Non autorisé',
     whenItStarts: 'Début',
-    startsOnInstall: 'Dès l’installation de l’eSIM',
     startsOnConnect: () => 'Dès sa première connexion à un réseau à destination, et non à l’achat ou à l’installation',
     validity: 'Validité',
     validityValue: (days) => `${days} à partir de l’activation`,
     callsTexts: 'Appels et SMS',
-    includesNumber: 'Comprend un numéro de téléphone',
+    includesNumber: 'Comprend un numéro de téléphone, des appels et des SMS',
     dataOnly: 'Données uniquement. Votre SIM habituelle conserve votre numéro',
     hotspot: 'Partage de connexion',
     topUps: 'Recharges',
-    topUpsValue: 'Ajoutez des données à la même eSIM',
-    network: 'Réseau',
+    topUpsValue: 'Ajoutez des données à la même eSIM dans Mes eSIM, si le forfait le propose',
     fairUse: 'Usage raisonnable',
-    fullSpeedPerDay: 'Données à pleine vitesse par jour',
-    speedAfter: 'Vitesse ensuite',
-    hotspotLimit: 'Limite du partage de connexion',
+    networks: 'Fonctionne sur ces réseaux',
+    validityNoExpiry: 'Vos données n’expirent pas',
   },
 
   faq: {
@@ -272,19 +283,6 @@ export const fr: Messages = {
       'Choisissez une option dans la liste des forfaits. Le récapitulatif indique le volume, la durée et le prix de cette option.',
     callsQ: 'Mon forfait inclut-il les appels ou le partage de connexion ?',
     callsA: 'Consultez les détails du forfait pour l’option choisie : appels, SMS et partage de connexion.',
-    everywhereQ: (place) =>
-      place ? 'Fonctionne-t-elle partout à destination ?' : 'Fonctionne-t-elle partout dans la région ?',
-    everywhereA:
-      'Elle fonctionne partout où nos réseaux partenaires sont présents, ce qui comprend toutes les grandes villes et la plupart des itinéraires de voyage. La couverture peut varier dans les zones isolées.',
-    appsQ: 'Puis-je utiliser WhatsApp, les cartes et les applis de VTC ?',
-    appsA: 'Oui. Votre forfait est une connexion de données mobile classique : toute application qui fonctionne en ligne fonctionne avec Avealo.',
-    numberQ: 'Vais-je obtenir un numéro de téléphone local ?',
-    numberA: () =>
-      'Non, les forfaits comprennent uniquement des données. Votre SIM habituelle reste active pour les appels et les SMS, et vous pouvez appeler via WhatsApp ou FaceTime avec vos données sur place.',
-    startQ: 'Quand mon forfait commence-t-il ?',
-    startA: () =>
-      'Dès que votre eSIM se connecte pour la première fois à un réseau à destination, et non à l’achat ou à l’installation. Vous pouvez donc l’installer plusieurs jours avant votre voyage.',
-    everyCoveredCountry: 'chaque pays couvert',
   },
 
   esims: {
@@ -292,10 +290,6 @@ export const fr: Messages = {
     titleAccent: 'eSIM',
     subtitle: 'Installez, suivez et gérez vos forfaits.',
     loading: 'Chargement de vos eSIM…',
-    comingTitle: 'Vos eSIM arrivent dans l’application',
-    comingBody:
-      'Nous connectons encore cet écran. Vos eSIM, codes QR et factures se trouvent dans Mes eSIM sur avealo.com et dans vos e-mails de confirmation.',
-    openOnWeb: 'Ouvrir Mes eSIM sur le web',
     loadFailed: 'Impossible de charger vos eSIM',
     emptyTitle: 'Aucune eSIM pour l’instant',
     emptyBody: 'Choisissez une destination et soyez en ligne dès l’atterrissage.',
@@ -341,8 +335,52 @@ export const fr: Messages = {
     details: 'Détails',
     order: 'Commande',
     purchased: 'Achetée le',
-    partner: 'Partenaire réseau',
     expires: 'Expire le',
+    phoneNumber: 'Numéro de téléphone',
+    history: 'Achats et recharges',
+    purchase: (data) => `eSIM achetée · ${data}`,
+    topUpEntry: (data) => `Recharge · ${data}`,
+    beingAdded: 'Ajout en cours',
+    topUp: {
+      title: 'Ajouter des données',
+      pay: (data, price) => `Recharger ${data} · ${price}`,
+      note: 'Les données sont ajoutées à cette eSIM. Aucune réinstallation nécessaire. Paiement sécurisé par Paysera.',
+      unavailable: 'Les recharges ne sont pas disponibles pour le moment. Réessayez dans un instant.',
+      gone: 'Cette recharge n’est plus disponible. Choisissez-en une autre.',
+      priceChanged: (price) =>
+        `Le prix de cette recharge vient de changer. Il est maintenant de ${price}. Vérifiez-le et confirmez à nouveau.`,
+      notCompleted: 'Le paiement n’a pas été finalisé. Si vous avez bien payé, les données seront ajoutées à cette eSIM.',
+      phases: {
+        confirming: {
+          title: 'Confirmation de votre paiement…',
+          body: 'Les paiements par carte prennent généralement quelques secondes, les paiements bancaires parfois plus. Cet écran se met à jour tout seul.',
+        },
+        adding: {
+          title: 'Ajout de vos données…',
+          body: 'Paiement reçu. Cela prend généralement moins d’une minute, parfois plus.',
+        },
+        added: {
+          title: 'Vos données sont prêtes !',
+          body: 'Les données ont été ajoutées à cette eSIM. Il n’y a rien à installer.',
+        },
+        failed: {
+          title: 'Nous n’avons pas pu ajouter vos données',
+          body: 'Votre paiement est passé, mais la recharge n’a pas pu être effectuée. Notre équipe est prévenue et corrigera le problème ou vous remboursera intégralement.',
+        },
+        refunded: {
+          title: 'Cette recharge a été remboursée',
+          body: 'Le remboursement est versé sur votre moyen de paiement d’origine.',
+        },
+        unconfirmed: {
+          title: 'Votre paiement n’est pas encore confirmé',
+          body: 'Certains paiements sont plus longs à confirmer. Dès que le vôtre le sera, les données seront ajoutées à cette eSIM.',
+        },
+        slow: {
+          title: 'C’est plus long que d’habitude',
+          body: 'Votre paiement est en sécurité. Les données seront ajoutées à cette eSIM dès que possible.',
+        },
+      },
+    },
   },
 
   orderStatus: {
@@ -377,11 +415,7 @@ export const fr: Messages = {
     goneTitle: 'Ce forfait n’est plus disponible',
     goneBody: 'Les prix et les forfaits changent de temps en temps. Choisissez un autre forfait pour cette destination.',
     seeCurrent: 'Voir les forfaits actuels',
-    termsTitle: 'Conditions du forfait',
-    termsBody: 'Ce forfait comprend un numéro de téléphone. Veuillez lire et accepter ses conditions.',
-    acceptTerms: 'J’accepte les conditions du forfait',
-    acceptTermsError: 'Veuillez accepter les conditions du forfait pour continuer',
-    total: 'Total (dollars américains)',
+    total: 'Total',
     secure: 'Vous saisissez votre carte sur la page de paiement sécurisée de Paysera, directement dans l’application. Avealo ne voit jamais vos données de carte. Nous vous envoyons aussi votre eSIM par e-mail.',
     pay: (price) => `Payer ${price}`,
     unavailable: 'Le paiement n’est pas disponible pour le moment. Réessayez dans quelques minutes.',
@@ -394,18 +428,15 @@ export const fr: Messages = {
       notCompleted: 'Le paiement n’a pas été finalisé. Si vous avez bien payé, votre eSIM vous sera envoyée par e-mail.',
       cancelled: 'Le paiement a été annulé. Vous n’avez pas été débité.',
     },
+    priceChanged: (price) =>
+      `Le prix de ce forfait vient de changer. Il est maintenant de ${price}. Vérifiez-le et confirmez à nouveau.`,
   },
 
   order: {
     phases: {
-      checking: { title: 'Confirmation de votre paiement…', body: 'Cela ne prend qu’un instant.' },
-      unconfirmable: {
-        title: 'Nous vous enverrons votre eSIM par e-mail',
-        body: 'L’application ne peut pas encore confirmer les commandes. Si vous avez finalisé le paiement, votre eSIM et votre facture arrivent par e-mail et apparaîtront dans Mes eSIM.',
-      },
-      unpaid: {
-        title: 'Votre paiement n’a pas abouti',
-        body: 'Vous n’avez pas été débité. Vous pouvez réessayer quand vous le souhaitez.',
+      checking: {
+        title: 'Confirmation de votre paiement…',
+        body: 'Les paiements par carte prennent généralement quelques secondes, les paiements bancaires parfois plus. Cet écran se met à jour tout seul.',
       },
       preparing: {
         title: 'Préparation de votre eSIM…',
@@ -431,16 +462,18 @@ export const fr: Messages = {
         title: 'Nous n’avons pas pu vérifier votre commande',
         body: 'Si vous avez été débité, votre commande est en sécurité. Elle apparaîtra bientôt dans Mes eSIM.',
       },
+      unconfirmed: {
+        title: 'Votre paiement n’est pas encore confirmé',
+        body: 'Certains paiements sont plus longs à confirmer. Dès que le vôtre le sera, nous vous enverrons votre eSIM par e-mail et elle apparaîtra dans Mes eSIM.',
+      },
     },
     incompleteLink: 'Ce lien de commande est incomplet.',
-    notFound: 'Nous n’avons pas trouvé cette commande.',
     order: 'Commande',
     paid: 'Payé',
     email: 'E-mail',
     viewOrder: 'Voir la commande',
     openMyEsims: 'Ouvrir Mes eSIM',
     installHelp: 'Aide à l’installation',
-    paidCheckAgain: 'J’ai payé, vérifier à nouveau',
     goToMyEsims: 'Aller à Mes eSIM',
     checkAgain: 'Vérifier à nouveau',
     backHome: 'Retour à l’accueil',
@@ -520,10 +553,11 @@ export const fr: Messages = {
     language: 'Langue',
     languageFooter: 'Utilisée dans l’application et pour votre compte Avealo.',
     currency: 'Devise',
-    currencyFooter: 'La devise préférée de votre compte. Les forfaits sont actuellement affichés et facturés en dollars américains.',
-    currencies: { EUR: 'Euro', USD: 'Dollar américain', GBP: 'Livre sterling', CHF: 'Franc suisse' },
+    currencyFooter: 'Les prix sont affichés dans cette devise, convertis au taux du jour. Vous êtes toujours débité en dollars américains. Les commandes et factures passées gardent leur devise.',
+    currencies: { EUR: 'Euro', USD: 'Dollar américain', CHF: 'Franc suisse' },
     languageSaved: 'Langue enregistrée',
     currencySaved: 'Devise enregistrée',
+    rateUnavailable: 'Aucun taux de change n’est disponible pour le moment : les prix sont affichés en dollars américains (USD).',
   },
 
   security: {
@@ -634,6 +668,7 @@ export const fr: Messages = {
       slowBody: 'Cela prend plus de temps que d’habitude. Nous vous enverrons un e-mail dès que votre eSIM sera prête.',
       checkAgain: 'Vérifier à nouveau',
       failed: 'Nous n’avons pas pu émettre cette eSIM. Notre équipe l’émettra ou vous remboursera.',
+      topUpAdded: 'Ces données ont été ajoutées à votre eSIM. Il n’y a rien à installer.',
     },
   },
 };

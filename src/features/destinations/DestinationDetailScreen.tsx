@@ -10,27 +10,33 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n';
 import type { CoverageCountry, PlanOption } from '@/services/catalogue/catalogueTypes';
+import { useCurrency } from '@/state/currency';
+import ChargedInDollars from '../currency/ChargedInDollars';
 import CountryMap from './components/CountryMap';
 import DestinationFlag from './components/DestinationFlag';
-import { LoadingState, MessageState, PreviewBanner } from './components/StateViews';
-import { daysLabel, formatPrice, kindLabel, planSizeLabel } from './lib/catalogueLogic';
+import NetworkList from './components/NetworkList';
+import { LoadingState, MessageState } from './components/StateViews';
+import { daysLabel, flagCodeOf, kindLabel, planSizeLabel } from './lib/catalogueLogic';
 import { capitalFor } from './lib/countryMaps';
+import { durationLabel } from './lib/planDuration';
 import { colors } from './theme';
 import { useDestinationDetailViewModel } from './viewModels/useDestinationDetailViewModel';
 
 const COVERAGE_PREVIEW = 8;
 
 export default function DestinationDetailScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, planId } = useLocalSearchParams<{ slug: string; planId?: string }>();
   const router = useRouter();
-  const vm = useDestinationDetailViewModel(slug);
+  const vm = useDestinationDetailViewModel(slug, planId);
   const { t } = useI18n();
+  const { price } = useCurrency();
   const [showAllCoverage, setShowAllCoverage] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const { width } = useWindowDimensions();
@@ -66,8 +72,10 @@ export default function DestinationDetailScreen() {
   }
 
   const { entry, selected } = vm;
-  const coverage = showAllCoverage ? vm.coverage : vm.coverage.slice(0, COVERAGE_PREVIEW);
-  const capital = entry.kind === 'country' ? capitalFor(entry.code) : null;
+  const searchingCoverage = Boolean(vm.countryQuery.trim());
+  const coverage =
+    showAllCoverage || searchingCoverage ? vm.coverageMatches : vm.coverageMatches.slice(0, COVERAGE_PREVIEW);
+  const capital = entry.countryCode ? capitalFor(entry.countryCode) : null;
 
   return (
     <View style={[styles.screen, Platform.OS === 'web' && styles.webScreen]}>
@@ -75,6 +83,7 @@ export default function DestinationDetailScreen() {
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={vm.refreshing} onRefresh={vm.refresh} tintColor={colors.white} />
         }
@@ -94,10 +103,10 @@ export default function DestinationDetailScreen() {
               {/* Title row as on the web: flag, kind and name beside the country map. */}
               <View style={styles.titleRow}>
                 <View style={styles.titleText}>
-                  <DestinationFlag entry={entry} size={52} ring />
+                  <DestinationFlag code={flagCodeOf(entry)} size={52} ring />
                   <Text style={styles.kind}>
                     {kindLabel(entry, t)}
-                    {entry.kind !== 'country' && entry.countryCount ? ` · ${t.common.countries(entry.countryCount)}` : ''}
+                    {entry.kind !== 'country' ? ` · ${t.common.countries(entry.countries)}` : ''}
                   </Text>
                   <Text
                     accessibilityRole="header"
@@ -108,7 +117,7 @@ export default function DestinationDetailScreen() {
                   </Text>
                 </View>
                 <View style={styles.territory}>
-                  <CountryMap entry={entry} size={mapSize} />
+                  <CountryMap countryCode={entry.countryCode} size={mapSize} />
                 </View>
               </View>
               <Text style={styles.intro}>{vm.intro}</Text>
@@ -117,32 +126,67 @@ export default function DestinationDetailScreen() {
         </View>
 
         <View style={styles.body}>
-          {vm.isPreview && <PreviewBanner />}
-
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.choosePlan}</Text>
-            {vm.plansUnavailable ? (
-              <Text style={styles.muted}>{t.destination.plansUnavailable}</Text>
+            {vm.plansFailed ? (
+              <>
+                <Text style={styles.muted}>{t.destination.plansUnavailable}</Text>
+                <Pressable accessibilityRole="button" onPress={vm.refresh} hitSlop={8}>
+                  <Text style={styles.link}>{t.common.tryAgain}</Text>
+                </Pressable>
+              </>
             ) : !vm.plans.length ? (
               <Text style={styles.muted}>{t.destination.noPlans}</Text>
             ) : (
-              <View accessibilityRole="radiogroup" style={styles.options}>
-                {vm.plans.map((plan) => (
-                  <PlanRow
-                    key={plan.id}
-                    plan={plan}
-                    selected={plan.id === selected?.id}
-                    onPress={() => vm.selectPlan(plan.id)}
-                  />
-                ))}
-              </View>
+              <>
+                {vm.durations.length > 0 && (
+                  <View style={styles.durations}>
+                    <Text style={styles.factLabel}>{t.destination.duration}</Text>
+                    <View style={styles.durationButtons}>
+                      {vm.durations.map((group) => {
+                        const active = group.key === vm.activeDuration?.key;
+                        return (
+                          <Pressable
+                            key={group.key}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            onPress={() => vm.selectDuration(group)}
+                            style={[styles.duration, active && styles.durationActive]}
+                          >
+                            <Text style={[styles.durationLabel, active && styles.durationLabelActive]}>
+                              {durationLabel(group, t)}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+                <View accessibilityRole="radiogroup" style={styles.options}>
+                  {vm.plans.map((plan) => (
+                    <PlanRow
+                      key={plan.id}
+                      plan={plan}
+                      selected={plan.id === selected?.id}
+                      onPress={() => vm.selectPlan(plan.id)}
+                    />
+                  ))}
+                </View>
+              </>
             )}
           </View>
 
           {selected && (
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.planDetails}</Text>
-              {selected.details?.name ? <Text style={styles.planName}>{selected.details.name}</Text> : null}
+              <Text style={styles.planName}>
+                {planSizeLabel(selected.dataMb, t)} · {daysLabel(selected.validityDays, t)}
+              </Text>
+              <View style={styles.fact}>
+                <Text style={styles.factLabel}>{t.facts.networks}</Text>
+                {/* Keyed, so a long list closes again when another plan is picked. */}
+                <NetworkList key={selected.id} names={selected.networks} />
+              </View>
               {vm.facts.map((fact) => (
                 <View key={fact.label} style={styles.fact}>
                   <Text style={styles.factLabel}>{fact.label}</Text>
@@ -157,10 +201,26 @@ export default function DestinationDetailScreen() {
           {vm.coverage.length > 0 && (
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.cardTitle}>{t.destination.coverage}</Text>
+              <View style={styles.search}>
+                <Ionicons name="search-outline" size={17} color={colors.blue} />
+                <TextInput
+                  accessibilityLabel={t.destination.searchCountries}
+                  autoCorrect={false}
+                  placeholder={t.destination.searchCountries}
+                  placeholderTextColor={colors.muted}
+                  returnKeyType="search"
+                  style={styles.searchInput}
+                  value={vm.countryQuery}
+                  onChangeText={vm.setCountryQuery}
+                />
+              </View>
               {coverage.map((country) => (
                 <CoverageRow key={country.code} country={country} />
               ))}
-              {vm.coverage.length > COVERAGE_PREVIEW && (
+              {!coverage.length && (
+                <Text style={styles.muted}>{t.destination.countryNotCovered(vm.countryQuery.trim())}</Text>
+              )}
+              {!searchingCoverage && vm.coverage.length > COVERAGE_PREVIEW && (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setShowAllCoverage((value) => !value)}
@@ -171,9 +231,7 @@ export default function DestinationDetailScreen() {
                   </Text>
                 </Pressable>
               )}
-              {vm.pendingCoverage && (
-                <Text style={styles.note}>{t.destination.pendingNote}</Text>
-              )}
+              <Text style={styles.note}>{t.destination.coverageNetworksNote}</Text>
             </View>
           )}
 
@@ -205,11 +263,10 @@ export default function DestinationDetailScreen() {
           <View style={styles.buyInner}>
             <View style={styles.buyText}>
               <Text style={styles.buyLabel}>
-                {planSizeLabel(selected.dataGb, t)} · {daysLabel(selected.validityDays, t)}
+                {planSizeLabel(selected.dataMb, t)} · {daysLabel(selected.validityDays, t)}
               </Text>
-              <Text style={styles.buyPrice}>
-                {formatPrice(selected.price)} <Text style={styles.buyCurrency}>USD</Text>
-              </Text>
+              <Text style={styles.buyPrice}>{price(selected.priceMinor)}</Text>
+              <ChargedInDollars usdMinor={selected.priceMinor} style={styles.buyCharged} />
             </View>
             <Pressable
               accessibilityRole="button"
@@ -218,7 +275,7 @@ export default function DestinationDetailScreen() {
               onPress={vm.buy}
               style={({ pressed }) => [styles.buyButton, !vm.canBuy && styles.buyDisabled, pressed && styles.pressed]}
             >
-              <Text style={styles.buyButtonLabel}>{vm.isPreview ? t.destination.previewOnly : t.destination.buy}</Text>
+              <Text style={styles.buyButtonLabel}>{t.destination.buy}</Text>
               {vm.canBuy && <Ionicons name="arrow-forward" size={18} color={colors.white} />}
             </Pressable>
           </View>
@@ -245,12 +302,12 @@ function BackButton({ onPress, dark = false }: { onPress: () => void; dark?: boo
 
 function PlanRow({ plan, selected, onPress }: { plan: PlanOption; selected: boolean; onPress: () => void }) {
   const { t } = useI18n();
-  const calls = plan.details?.kind === 'number';
+  const { price } = useCurrency();
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={`${planSizeLabel(plan.dataGb, t)}, ${daysLabel(plan.validityDays, t)}${calls ? t.destination.withCalls : ''}, ${formatPrice(plan.price)}`}
+      accessibilityLabel={`${planSizeLabel(plan.dataMb, t)}, ${daysLabel(plan.validityDays, t)}${plan.includesCalls ? t.destination.withCalls : ''}, ${price(plan.priceMinor)}`}
       onPress={onPress}
       style={[styles.option, selected && styles.optionSelected]}
     >
@@ -259,39 +316,28 @@ function PlanRow({ plan, selected, onPress }: { plan: PlanOption; selected: bool
       </View>
       <View style={styles.optionText}>
         <View style={styles.optionTop}>
-          <Text style={styles.optionData}>{planSizeLabel(plan.dataGb, t)}</Text>
-          {plan.mostPicked && <Text style={styles.badge}>{t.destination.mostPicked}</Text>}
+          <Text style={styles.optionData}>{planSizeLabel(plan.dataMb, t)}</Text>
+          {plan.includesCalls && <Text style={styles.badge}>{t.destination.callsIncluded}</Text>}
         </View>
-        <Text style={styles.optionDays}>
-          {daysLabel(plan.validityDays, t)}
-          {calls ? t.destination.callsAndNumber : ''}
-        </Text>
+        <Text style={styles.optionDays}>{daysLabel(plan.validityDays, t)}</Text>
       </View>
-      <Text style={styles.optionPrice}>{formatPrice(plan.price)}</Text>
+      <Text style={styles.optionPrice}>{price(plan.priceMinor)}</Text>
     </Pressable>
   );
 }
 
-const STATUS: Record<CoverageCountry['status'], { color: string; icon: 'checkmark-circle' | 'time-outline' | 'close-circle-outline' }> = {
-  covered: { color: colors.success, icon: 'checkmark-circle' },
-  pending: { color: colors.warning, icon: 'time-outline' },
-  excluded: { color: colors.muted, icon: 'close-circle-outline' },
-};
-
 function CoverageRow({ country }: { country: CoverageCountry }) {
   const { t } = useI18n();
-  const status = STATUS[country.status];
-  const networks = country.status === 'covered' && country.networks?.length ? country.networks.join(' · ') : null;
   return (
     <View style={styles.coverageRow}>
-      <DestinationFlag entry={{ kind: 'country', code: country.code }} size={26} />
+      <DestinationFlag code={country.code} size={26} />
       <View style={styles.coverageText}>
         <Text style={styles.coverageName}>{country.name}</Text>
-        {networks ? <Text style={styles.coverageNetworks}>{networks}{country.technology ? ` · ${country.technology}` : ''}</Text> : null}
+        {country.networks.length ? <Text style={styles.coverageNetworks}>{country.networks.join(' · ')}</Text> : null}
       </View>
       <View style={styles.coverageStatus}>
-        <Ionicons name={status.icon} size={15} color={status.color} />
-        <Text style={[styles.coverageLabel, { color: status.color }]}>{t.destination.coverageStatus[country.status]}</Text>
+        <Ionicons name="checkmark-circle" size={15} color={colors.success} />
+        <Text style={styles.coverageLabel}>{t.destination.covered}</Text>
       </View>
     </View>
   );
@@ -325,6 +371,18 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 12 },
   cardTitle: { color: colors.navy, fontSize: 18, fontWeight: '700', letterSpacing: -0.4 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  durations: { gap: 8 },
+  durationButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  duration: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: colors.chip,
+  },
+  durationActive: { backgroundColor: colors.blue },
+  durationLabel: { color: colors.navy, fontSize: 13, fontWeight: '600' },
+  durationLabelActive: { color: colors.white },
   options: { gap: 10 },
   option: {
     flexDirection: 'row',
@@ -367,12 +425,21 @@ const styles = StyleSheet.create({
   factLabel: { color: colors.muted, fontSize: 12 },
   factValue: { color: colors.navy, fontSize: 14, lineHeight: 20 },
   factPending: { color: colors.faint, fontStyle: 'italic' },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: colors.paper,
+  },
+  searchInput: { flex: 1, minHeight: 44, fontSize: 14, color: colors.navy },
   coverageRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   coverageText: { flex: 1 },
   coverageName: { color: colors.navy, fontSize: 14, fontWeight: '600' },
   coverageNetworks: { color: colors.muted, fontSize: 12 },
   coverageStatus: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  coverageLabel: { fontSize: 12, fontWeight: '600' },
+  coverageLabel: { color: colors.success, fontSize: 12, fontWeight: '600' },
   link: { color: colors.blue, fontSize: 14, fontWeight: '700' },
   note: { color: colors.muted, fontSize: 12, lineHeight: 18 },
   faq: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -393,7 +460,7 @@ const styles = StyleSheet.create({
   buyText: { flex: 1 },
   buyLabel: { color: colors.muted, fontSize: 12 },
   buyPrice: { color: colors.navy, fontSize: 22, fontWeight: '700' },
-  buyCurrency: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  buyCharged: { fontSize: 11, lineHeight: 15 },
   buyButton: {
     flexDirection: 'row',
     alignItems: 'center',

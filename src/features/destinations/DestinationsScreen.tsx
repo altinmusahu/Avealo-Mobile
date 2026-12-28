@@ -20,7 +20,7 @@ import DestinationRow from './components/DestinationRow';
 import PhotoCard from './components/PhotoCard';
 import RegionalCard from './components/RegionalCard';
 import RegionHighlightCard from './components/RegionHighlightCard';
-import { LoadingState, MessageState, PreviewBanner } from './components/StateViews';
+import { LoadingState, MessageState } from './components/StateViews';
 import { KINDS, REGIONS, type KindFilter } from './lib/catalogueLogic';
 import { colors } from './theme';
 import { useDestinationsViewModel } from './viewModels/useDestinationsViewModel';
@@ -141,11 +141,6 @@ export default function DestinationsScreen() {
           );
         })}
       </View>
-
-      {vm.isPreview && <PreviewBanner />}
-      {vm.unavailable && (
-        <MessageState title={t.catalogue.unavailable} body={t.catalogue.pullToRetry} />
-      )}
     </View>
   );
 
@@ -227,7 +222,7 @@ export default function DestinationsScreen() {
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={
-            vm.isEmpty && !vm.unavailable ? (
+            vm.isEmpty ? (
               <MessageState
                 icon="search-outline"
                 title={t.destinations.emptyTitle}

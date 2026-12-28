@@ -1,6 +1,6 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { apiFetch, apiPathFromSiteLink, apiRequest, apiRequestPage, type Page } from '../api/apiClient';
+import { ApiError, apiFetch, apiPathFromSiteLink, apiRequest, apiRequestPage, type Page } from '../api/apiClient';
 import type { User } from '../auth/authTypes';
 import type {
   EsimDetail,
@@ -86,15 +86,13 @@ export const accountService = {
   },
 
   // ─── eSIMs ──────────────────────────────────────────────────────────────
-  // Until they exist these throw an ApiError with `isMissingEndpoint`. No mock:
-  // fake eSIMs in someone's account would mislead.
 
   /** GET /users/me/esims/ — newest first, eSIMs still being prepared on top. */
   getEsims() {
     return apiRequest<EsimSummary[]>('/users/me/esims/');
   },
 
-  /** GET /users/me/esims/{id}/ */
+  /** GET /users/me/esims/{id}/ — with its activation code, history and top-ups. 404 NOT_FOUND as for orders. */
   getEsim(id: string) {
     return apiRequest<EsimDetail>(`/users/me/esims/${encodeURIComponent(id)}/`);
   },
@@ -115,6 +113,22 @@ export const accountService = {
   /** GET /users/me/orders/{id}/ — 404 NOT_FOUND for an unknown id or someone else's order. */
   getOrder(id: string) {
     return apiRequest<OrderDetail>(`/users/me/orders/${encodeURIComponent(id)}/`);
+  },
+
+  /**
+   * The order behind a payment, or null while the payment isn't confirmed: until then the API doesn't
+   * list the order and answers 404. The web build only knows the order number, so it looks in the newest orders.
+   */
+  async findPaidOrder({ orderId, orderNumber }: { orderId?: string; orderNumber?: string }): Promise<OrderDetail | null> {
+    const id =
+      orderId ?? (await accountService.getRecentOrders(20)).find((order) => order.orderNumber === orderNumber)?.id;
+    if (!id) return null;
+    try {
+      return await accountService.getOrder(id);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'NOT_FOUND') return null;
+      throw error;
+    }
   },
 
   // ─── Invoices (live) ─────────────────────────────────────────────────────

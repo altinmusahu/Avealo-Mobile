@@ -2,7 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
-import { formatPrice } from '../lib/catalogueLogic';
+import { useCurrency } from '@/state/currency';
+import { flagCodeOf } from '../lib/catalogueLogic';
 import { colors } from '../theme';
 import DestinationFlag from './DestinationFlag';
 import DestinationPhoto from './DestinationPhoto';
@@ -12,6 +13,7 @@ type Props = { entry: CatalogueEntry; onPress: () => void; width?: number };
 /** Popular destination: tall photo card with the flag and name over a shade. */
 export default function PhotoCard({ entry, onPress, width = 148 }: Props) {
   const { t } = useI18n();
+  const { price } = useCurrency();
   return (
     <Pressable
       accessibilityRole="button"
@@ -21,11 +23,11 @@ export default function PhotoCard({ entry, onPress, width = 148 }: Props) {
     >
       <DestinationPhoto entry={entry} />
       <LinearGradient colors={['rgba(10,20,39,0.05)', 'rgba(10,20,39,0.85)']} style={StyleSheet.absoluteFill} />
-      <DestinationFlag entry={entry} size={30} ring />
+      <DestinationFlag code={flagCodeOf(entry)} size={30} ring />
       <View>
         <Text numberOfLines={1} style={styles.name}>{entry.name}</Text>
-        {entry.priceFrom !== null && (
-          <Text style={styles.price}>{t.common.from(formatPrice(entry.priceFrom))}</Text>
+        {entry.fromPriceMinor !== null && (
+          <Text style={styles.price}>{t.common.from(price(entry.fromPriceMinor))}</Text>
         )}
       </View>
     </Pressable>

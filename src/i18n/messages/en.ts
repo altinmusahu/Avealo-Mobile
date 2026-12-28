@@ -26,6 +26,8 @@ export const en = {
     tooManyAttemptsIn: (seconds: number) => `Too many attempts. Please try again in ${seconds} seconds.`,
     waitSeconds: (n: number) => `${n} ${plural(n, 'second', 'seconds')}`,
     waitMinutes: (n: number) => `${n} ${plural(n, 'minute', 'minutes')}`,
+    noExpiry: 'No expiry',
+    chargedInUsd: (price: string) => `Charged as ${price} (US dollars), converted at today’s rate`,
   },
 
   tabs: {
@@ -141,15 +143,28 @@ export const en = {
     noneAvailable: 'No plans available right now.',
     seeAll: 'See all',
     seeAllLabel: (title: string) => `See all: ${title}`,
+    unlimited: {
+      eyebrow: 'Unlimited data',
+      title: 'Stop counting gigabytes.',
+      titleAccent: 'Go unlimited.',
+      lead: 'Maps, video calls, stories and streaming for your whole trip. Pick your days, pay once and never worry about how many GB are left.',
+      benefits: [
+        'No GB allowance to run out of',
+        'One price for all your days',
+        'Keep your own number on your home SIM',
+      ],
+      tripLength: 'How long is your trip?',
+      dataOnly: '∞ GB',
+      withCalls: '∞ GB + calls & SMS',
+      seeAll: 'See all destinations',
+      note: 'Available for selected destinations. Speed depends on the local network, and its fair-use rules may apply.',
+    },
   },
 
   catalogue: {
     loading: 'Loading destinations…',
     loadFailed: 'Couldn’t load destinations',
     unavailable: 'The eSIM catalogue is temporarily unavailable',
-    pullToRetry: 'Pull down to try again.',
-    preview:
-      'Preview catalogue with sample prices. Live plans and buying arrive when the catalogue API is ready.',
     regions: {
       all: 'All',
       europe: 'Europe',
@@ -187,7 +202,6 @@ export const en = {
     sortBy: (label: string) => `Sort by ${label}`,
     regionalEsim: 'Regional eSIM',
     globalEsim: 'Global eSIM',
-    includes: (list: string) => `Includes ${list}`,
     seePlans: 'See plans',
     explorePlans: 'Explore plans',
     exploreLabel: (name: string, details: string) => `${name}, ${details}. Explore plans`,
@@ -199,7 +213,7 @@ export const en = {
   destinations: {
     title: 'Destinations',
     subtitle: 'Country, regional and global eSIMs',
-    searchPlaceholder: 'Country, or stops: Italy, France',
+    searchPlaceholder: 'Search a country or region',
     popular: 'Popular',
     regional: 'Regional & global',
     regionalNote: 'One eSIM for many countries',
@@ -219,49 +233,46 @@ export const en = {
     loadFailed: 'Couldn’t load this destination',
     capital: (name: string, capital: string) => `${name}, capital ${capital}`,
     choosePlan: 'Choose your plan',
-    plansUnavailable: 'Plans are temporarily unavailable. Pull down to try again.',
+    plansUnavailable: 'Plans are temporarily unavailable.',
     noPlans: 'No plans are available for this destination right now.',
     planDetails: 'Plan details',
     notConfirmed: 'Not confirmed yet',
     coverage: 'Coverage',
     showFewer: 'Show fewer',
     showAll: (n: number) => `Show all ${n} countries`,
-    pendingNote: 'Countries marked “Awaiting confirmation” are still being confirmed with our network partner.',
     questions: 'Questions',
-    previewOnly: 'Preview only',
     buy: 'Buy eSIM',
-    withCalls: ', with calls',
-    callsAndNumber: ' · Calls & number',
-    mostPicked: 'Most picked',
-    coverageStatus: { covered: 'Covered', pending: 'Awaiting confirmation', excluded: 'Not included' },
+    withCalls: ', with a phone number, calls and SMS',
     introCountry: (name: string) =>
       `Land online anywhere in ${name}. Install at home, switch on when you touch down, and keep your number for calls and texts.`,
     introRegional: (count: string, regionPhrase: string) =>
       `One eSIM for ${count} ${regionPhrase}. Cross borders without swapping plans.`,
-    manyCountries: 'many countries',
+    duration: 'Duration or unlimited data',
+    unlimitedData: 'Unlimited data',
+    callsIncluded: 'Phone number, calls & SMS',
+    worksOnNetworks: (n: number) => `Works on ${n} networks`,
+    covered: 'Covered',
+    searchCountries: 'Check a country on your route',
+    countryNotCovered: (query: string) => `“${query}” isn’t on the country list for this destination.`,
+    coverageNetworksNote: 'The networks listed here are for the destination as a whole. Your plan’s own networks are under Plan details.',
   },
 
   facts: {
     aCoveredCountry: 'a covered country',
-    allowed: 'Allowed',
-    notAllowed: 'Not allowed',
     whenItStarts: 'When it starts',
-    startsOnInstall: 'When you install the eSIM',
     startsOnConnect: (place: string) =>
       `When it first connects to a network in ${place}, not when you buy or install it`,
     validity: 'Validity',
     validityValue: (days: string) => `${days} from activation`,
     callsTexts: 'Calls & texts',
-    includesNumber: 'Includes a phone number',
+    includesNumber: 'Includes a phone number, calls and SMS',
     dataOnly: 'Data only. Your home SIM keeps your number',
     hotspot: 'Hotspot sharing',
     topUps: 'Top-ups',
-    topUpsValue: 'Add data to the same eSIM',
-    network: 'Network',
+    topUpsValue: 'Add data to the same eSIM in My eSIMs, where the plan offers it',
     fairUse: 'Fair use',
-    fullSpeedPerDay: 'Full-speed data per day',
-    speedAfter: 'Speed after that',
-    hotspotLimit: 'Hotspot limit',
+    networks: 'Works on these networks',
+    validityNoExpiry: 'Your data doesn’t expire',
   },
 
   faq: {
@@ -275,20 +286,6 @@ export const en = {
       'Choose an option in the plan list. Your plan summary shows the allowance, duration and price for that option.',
     callsQ: 'Does my plan include calls or hotspot?',
     callsA: 'Check Plan details for the selected option to see calls, texts and hotspot support.',
-    /** null for regional and global plans. */
-    everywhereQ: (place: string | null) =>
-      place ? `Does it work everywhere in ${place}?` : 'Does it work everywhere in the region?',
-    everywhereA:
-      'It works wherever our partner networks have coverage, which includes all major cities and most travel routes. Coverage in remote areas can vary.',
-    appsQ: 'Can I use WhatsApp, maps and ride apps?',
-    appsA: 'Yes. Your plan is regular mobile data, so every app that works online works with Avealo.',
-    numberQ: 'Do I get a local phone number?',
-    numberA: (where: string) =>
-      `No, plans are data only. Your home SIM stays on for calls and texts, and you can call over WhatsApp or FaceTime using your data in ${where}.`,
-    startQ: 'When does my plan start?',
-    startA: (where: string) =>
-      `When your eSIM first connects to a network in ${where}, not when you buy or install it. So you can install days before your trip.`,
-    everyCoveredCountry: 'every covered country',
   },
 
   esims: {
@@ -296,10 +293,6 @@ export const en = {
     titleAccent: 'eSIMs',
     subtitle: 'Install, track and manage your plans.',
     loading: 'Loading your eSIMs…',
-    comingTitle: 'Your eSIMs are coming to the app',
-    comingBody:
-      'We’re still connecting this screen. Your eSIMs, QR codes and invoices are in My eSIMs on avealo.com and in your confirmation emails.',
-    openOnWeb: 'Open My eSIMs on the web',
     loadFailed: 'Couldn’t load your eSIMs',
     emptyTitle: 'No eSIMs yet',
     emptyBody: 'Pick a destination and you’ll be online the moment you land.',
@@ -345,8 +338,52 @@ export const en = {
     details: 'Details',
     order: 'Order',
     purchased: 'Purchased',
-    partner: 'Network partner',
     expires: 'Expires',
+    phoneNumber: 'Phone number',
+    history: 'Purchase & top-up history',
+    purchase: (data: string) => `eSIM purchased · ${data}`,
+    topUpEntry: (data: string) => `Top-up · ${data}`,
+    beingAdded: 'Being added',
+    topUp: {
+      title: 'Add more data',
+      pay: (data: string, price: string) => `Top up ${data} · ${price}`,
+      note: 'Data is added to this eSIM. No reinstall needed. Secure payment by Paysera.',
+      unavailable: 'Top-ups aren’t available right now. Please try again in a moment.',
+      gone: 'This top-up is no longer available. Please choose another one.',
+      priceChanged: (price: string) =>
+        `The price of this top-up has just changed. It’s now ${price}. Please check it and confirm again.`,
+      notCompleted: 'The payment wasn’t completed. If you did finish paying, the data will be added to this eSIM.',
+      phases: {
+        confirming: {
+          title: 'Confirming your payment…',
+          body: 'Card payments usually take a few seconds; bank payments can take longer. This screen updates by itself.',
+        },
+        adding: {
+          title: 'Adding your data…',
+          body: 'Payment received. This usually takes less than a minute, sometimes longer.',
+        },
+        added: {
+          title: 'Your data is ready!',
+          body: 'The data was added to this eSIM. There’s nothing to install.',
+        },
+        failed: {
+          title: 'We couldn’t add your data',
+          body: 'Your payment went through, but the top-up couldn’t be completed. Our team has been alerted and will fix it or refund you in full.',
+        },
+        refunded: {
+          title: 'This top-up was refunded',
+          body: 'The refund goes back to your original payment method.',
+        },
+        unconfirmed: {
+          title: 'Your payment isn’t confirmed yet',
+          body: 'Some payments take longer to confirm. As soon as yours is confirmed, the data will be added to this eSIM.',
+        },
+        slow: {
+          title: 'It’s taking longer than usual',
+          body: 'Your payment is safe. The data will be added to this eSIM as soon as possible.',
+        },
+      },
+    },
   },
 
   orderStatus: {
@@ -381,11 +418,7 @@ export const en = {
     goneTitle: 'This plan is no longer available',
     goneBody: 'Prices and plans change from time to time. Pick another plan for this destination.',
     seeCurrent: 'See current plans',
-    termsTitle: 'Plan terms',
-    termsBody: 'This plan includes a phone number. Please read and accept its terms.',
-    acceptTerms: 'I accept the plan terms',
-    acceptTermsError: 'Please accept the plan terms to continue',
-    total: 'Total (US dollars)',
+    total: 'Total',
     secure: 'You’ll enter your card on Paysera’s secure payment page, right here in the app. Avealo never sees your card details. We also email your eSIM to you.',
     pay: (price: string) => `Pay ${price}`,
     unavailable: 'Checkout isn’t available right now. Please try again in a few minutes.',
@@ -398,18 +431,15 @@ export const en = {
       notCompleted: 'The payment wasn’t completed. If you did finish paying, your eSIM will be emailed to you.',
       cancelled: 'The payment was cancelled. You haven’t been charged.',
     },
+    priceChanged: (price: string) =>
+      `The price of this plan has just changed. It’s now ${price}. Please check it and confirm again.`,
   },
 
   order: {
     phases: {
-      checking: { title: 'Confirming your payment…', body: 'This only takes a moment.' },
-      unconfirmable: {
-        title: 'We’ll email you your eSIM',
-        body: 'The app can’t confirm orders yet. If you completed the payment, your eSIM and invoice are on their way to your email and will appear in My eSIMs.',
-      },
-      unpaid: {
-        title: 'Your payment hasn’t gone through',
-        body: 'You haven’t been charged. You can try again whenever you’re ready.',
+      checking: {
+        title: 'Confirming your payment…',
+        body: 'Card payments usually take a few seconds; bank payments can take longer. This screen updates by itself.',
       },
       preparing: {
         title: 'Preparing your eSIM…',
@@ -435,16 +465,18 @@ export const en = {
         title: 'We couldn’t check your order',
         body: 'If you were charged, your order is safe. It will appear in My eSIMs shortly.',
       },
+      unconfirmed: {
+        title: 'Your payment isn’t confirmed yet',
+        body: 'Some payments take longer to confirm. As soon as yours is confirmed, we’ll email your eSIM to you and it will appear in My eSIMs.',
+      },
     },
     incompleteLink: 'This order link is incomplete.',
-    notFound: 'We couldn’t find this order.',
     order: 'Order',
     paid: 'Paid',
     email: 'Email',
     viewOrder: 'View order',
     openMyEsims: 'Open My eSIMs',
     installHelp: 'Installation help',
-    paidCheckAgain: 'I’ve paid — check again',
     goToMyEsims: 'Go to My eSIMs',
     checkAgain: 'Check again',
     backHome: 'Back to home',
@@ -524,10 +556,11 @@ export const en = {
     language: 'Language',
     languageFooter: 'Used in the app and for your Avealo account.',
     currency: 'Currency',
-    currencyFooter: 'Your preferred currency for your account. Plans are currently priced and charged in US dollars.',
-    currencies: { EUR: 'Euro', USD: 'US Dollar', GBP: 'British Pound', CHF: 'Swiss Franc' },
+    currencyFooter: 'Prices are shown in this currency, converted at today’s rate. You’re always charged in US dollars. Past orders and invoices keep their own currency.',
+    currencies: { EUR: 'Euro', USD: 'US Dollar', CHF: 'Swiss Franc' },
     languageSaved: 'Language saved',
     currencySaved: 'Currency saved',
+    rateUnavailable: 'There’s no exchange rate available right now, so prices are shown in US dollars (USD).',
   },
 
   security: {
@@ -639,6 +672,7 @@ export const en = {
       slowBody: 'It’s taking longer than usual. We’ll email you as soon as your eSIM is ready.',
       checkAgain: 'Check again',
       failed: 'We couldn’t issue this eSIM. Our team will issue it or refund you.',
+      topUpAdded: 'This data was added to your eSIM. There’s nothing to install.',
     },
   },
 };

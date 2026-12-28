@@ -1,16 +1,16 @@
 /**
  * Catalogue rules shared by the home, destinations and detail screens.
  * Ported from the web app so both behave the same:
- *   ../Avealo/lib/catalogue.ts                     planFacts, faqsFor, introFor, kindLabel
+ *   ../Avealo/lib/catalogue.ts                     planFacts, labels
  *   ../Avealo/lib/destination-presentation.ts      search, photos
- *   ../Avealo/components/plans/PlanCatalogue.tsx   inRegion, sorting
- *   ../Avealo/components/plans/PlanSelection.tsx   plan sorting and labels
+ *   ../Avealo/components/plans/PlanSelection.tsx   the plan selected first
+ *   ../Avealo/server/modules/catalogue/plan-id.ts  PLAN_ID_PATTERN
  */
 import { SITE_URL } from '@/config/env';
-import { formatPrice, type Messages } from '@/i18n';
+import { formatData, type Messages } from '@/i18n';
 import type {
   CatalogueEntry,
-  FaqItem,
+  CoverageCountry,
   PlanKind,
   PlanOption,
   RegionId,
@@ -35,15 +35,15 @@ export const POPULAR_SLUGS = ['switzerland', 'italy', 'turkey', 'france'];
 /** Regional and global plans shown as large highlight cards on the Explore screen. */
 export const FEATURED_REGION_SLUGS = new Set([
   'europe-plus',
-  'balkans',
   'asia-pacific',
+  'north-america',
   'middle-east',
-  'americas',
+  'latin-america',
   'africa',
   'global',
 ]);
 
-/** Balkans count as Europe; global plans show under every region. */
+/** Balkan countries count as Europe; global plans show under every region. */
 export const inRegion = (entry: CatalogueEntry, region: RegionFilter) =>
   region === 'all' ||
   entry.region === region ||
@@ -54,52 +54,31 @@ export const inKind = (entry: CatalogueEntry, kind: KindFilter) =>
   kind === 'all' || entry.kind === kind;
 
 export const normalizeDestination = (text: string) =>
-  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-/** Name, code, slug and a few aliases ("USA", "Turkey"). */
+/** Name, code, slug and a few aliases ("USA", "Turkey"). An empty search matches everything. */
 export function matchesDestination(entry: CatalogueEntry, query: string) {
   const alias =
     entry.slug === 'usa' ? 'USA United States America' : entry.slug === 'turkey' ? 'Turkey Turkiye' : '';
   return normalizeDestination(
-    `${entry.name} ${entry.code} ${entry.slug.replace(/-/g, ' ')} ${alias}`,
+    `${entry.name} ${entry.countryCode ?? ''} ${entry.slug.replace(/-/g, ' ')} ${alias}`,
   ).includes(normalizeDestination(query));
 }
 
-/**
- * Regional plans also match a list of stops ("italy, france, spain") when
- * every stop is a confirmed ("covered") country on the plan.
- */
-export function matchesStops(entry: CatalogueEntry, query: string) {
-  if (entry.kind === 'country' || !entry.coverage?.length) return false;
-  const stops = query.split(',').map(normalizeDestination).filter(Boolean);
-  return (
-    stops.length > 0 &&
-    stops.every((stop) =>
-      entry.coverage!.some(
-        (country) =>
-          country.status === 'covered' &&
-          (normalizeDestination(country.name).includes(stop) || country.code.toLowerCase() === stop),
-      ),
-    )
-  );
+/** The covered countries whose name or code matches. */
+export function searchCoverage(countries: CoverageCountry[], query: string) {
+  const wanted = normalizeDestination(query);
+  return countries.filter((country) => normalizeDestination(`${country.name} ${country.code}`).includes(wanted));
 }
 
-export const matchesQuery = (entry: CatalogueEntry, query: string) =>
-  !query.trim() || matchesDestination(entry, query) || matchesStops(entry, query);
-
-export const hasPrices = (entries: CatalogueEntry[]) =>
-  entries.some((entry) => entry.priceFrom !== null);
-
+/** The API lists the most popular first, so "popular" keeps its order (sorting is stable). */
 export function sortEntries(entries: CatalogueEntry[], sort: SortKey) {
-  return [...entries].sort((a, b) => {
-    if (sort === 'name') return a.name.localeCompare(b.name);
-    if (sort === 'price') {
-      const pa = a.priceFrom === null ? Infinity : Number(a.priceFrom);
-      const pb = b.priceFrom === null ? Infinity : Number(b.priceFrom);
-      return pa - pb || a.rank - b.rank;
-    }
-    return a.rank - b.rank;
-  });
+  if (sort === 'name') return [...entries].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === 'price') {
+    const price = (entry: CatalogueEntry) => entry.fromPriceMinor ?? Number.MAX_SAFE_INTEGER;
+    return [...entries].sort((a, b) => price(a) - price(b));
+  }
+  return entries;
 }
 
 export function findEntry(entries: CatalogueEntry[], slug: string) {
@@ -112,117 +91,91 @@ export function popularEntries(entries: CatalogueEntry[]) {
 
 // ─── Labels ─────────────────────────────────────────────────────────────────
 
+/** The code of the flag to show: the country's, or Europe's for the main Europe plan. null = a globe. */
+export const flagCodeOf = (entry: Pick<CatalogueEntry, 'slug' | 'countryCode'>) =>
+  entry.countryCode ?? (entry.slug === 'europe-plus' ? 'EU' : null);
+
 export const kindLabel = (entry: CatalogueEntry, t: Messages) => t.catalogue.kindLabel[entry.kind];
 
-export { formatPrice };
-
-export function entrySubtitle(entry: CatalogueEntry, t: Messages) {
+/** `price` formats US cents in the customer's currency (useCurrency). */
+export function entrySubtitle(entry: CatalogueEntry, t: Messages, price: (usdMinor: number) => string) {
   const parts: string[] = [];
-  if (entry.kind !== 'country' && entry.countryCount) parts.push(t.common.countries(entry.countryCount));
-  if (entry.priceFrom !== null) parts.push(t.common.from(formatPrice(entry.priceFrom)));
-  if (!parts.length) {
-    parts.push(entry.kind === 'country' ? t.catalogue.regionTitle[entry.region] : kindLabel(entry, t));
-  }
-  return parts.join(' · ');
+  if (entry.kind !== 'country') parts.push(t.common.countries(entry.countries));
+  if (entry.fromPriceMinor !== null) parts.push(t.common.from(price(entry.fromPriceMinor)));
+  return parts.join(' · ') || t.catalogue.regionTitle[entry.region];
 }
 
-/** The API's own intro (English for now), else the app's text in the current language. */
 export function introFor(entry: CatalogueEntry, t: Messages) {
-  if (entry.intro) return entry.intro;
   if (entry.kind === 'country') return t.destination.introCountry(entry.name);
-  const count = entry.countryCount ? t.common.countries(entry.countryCount) : t.destination.manyCountries;
   const phrase = t.catalogue.regionPhrase[entry.kind === 'global' ? 'worldwide' : entry.region];
-  return t.destination.introRegional(count, phrase);
+  return t.destination.introRegional(t.common.countries(entry.countries), phrase);
 }
 
 // ─── Plans ──────────────────────────────────────────────────────────────────
 
-export const planSizeLabel = (dataGb: number | null, t: Messages) =>
-  dataGb === null ? t.common.unlimited : t.catalogue.gb(dataGb);
+/** "100 MB", "5 GB", "Unlimited" */
+export const planSizeLabel = (dataMb: number | null, t: Messages) =>
+  dataMb === null ? t.common.unlimited : formatData(dataMb);
 
-export const daysLabel = (days: number, t: Messages) => t.common.days(days);
+/** "30 days", "No expiry" */
+export const daysLabel = (days: number | null, t: Messages) =>
+  days === null ? t.common.noExpiry : t.common.days(days);
 
-export function planTitle(plan: PlanOption, t: Messages) {
-  return `${planSizeLabel(plan.dataGb, t)} · ${daysLabel(plan.validityDays, t)}`;
-}
+const orLast = (value: number | null) => value ?? Number.MAX_SAFE_INTEGER;
 
-/** Smallest data first, Unlimited last; shorter validity first within a size. */
+/** Smallest data first, unlimited last; within a size the shortest first, "No expiry" last. */
 export const sortPlans = (plans: PlanOption[]) =>
   [...plans].sort(
     (a, b) =>
-      (a.dataGb ?? Infinity) - (b.dataGb ?? Infinity) ||
-      a.validityDays - b.validityDays ||
-      Number(a.price) - Number(b.price),
+      orLast(a.dataMb) - orLast(b.dataMb) ||
+      orLast(a.validityDays) - orLast(b.validityDays) ||
+      a.priceMinor - b.priceMinor,
   );
 
-export const defaultPlan = (plans: PlanOption[]) =>
-  plans.find((plan) => plan.mostPicked) ?? plans[0];
+/** A sensible first choice: 5 GB for 30 days, or the nearest thing to it. */
+export function defaultPlan(plans: PlanOption[]): PlanOption | undefined {
+  const data = plans.filter((plan) => !plan.includesCalls);
+  return (
+    data.find((plan) => plan.dataMb === 5120 && plan.validityDays === 30) ??
+    data.find((plan) => plan.dataMb === 5120) ??
+    data.find((plan) => (plan.dataMb ?? 0) >= 1024) ??
+    plans[0]
+  );
+}
 
-/** Live MegaEsim ids; the sample plans ("japan-5gb") can't be bought. */
-export const isPurchasablePlanId = (id: string) => /^[PR]\d+$/.test(id);
+const PLAN_ID_PATTERN = /^esim-\d+-(?:\d+mb|unlimited)-(?:\d+d|noexpiry)(?:-\d+v\d+s)?$/;
 
-/** One row under "Plan details". `null` = the supplier hasn't confirmed it yet. */
+/** The ids the checkout API accepts. */
+export const isPurchasablePlanId = (id: string) => PLAN_ID_PATTERN.test(id);
+
+/** One row under "Plan details". `null` = not confirmed yet. */
 export type PlanFact = { label: string; value: string | null };
 
-export function planFacts(entry: CatalogueEntry, option: PlanOption, t: Messages): PlanFact[] {
+export function planFacts(entry: CatalogueEntry, plan: PlanOption, t: Messages): PlanFact[] {
   const f = t.facts;
-  const details = option.details;
-  const place = entry.kind === 'country' ? entry.name : f.aCoveredCountry;
-  const yesNo = (value: boolean | null | undefined, sample: string) =>
-    details ? (value == null ? null : value ? f.allowed : f.notAllowed) : sample;
-
   const facts: PlanFact[] = [
+    { label: f.whenItStarts, value: f.startsOnConnect(entry.kind === 'country' ? entry.name : f.aCoveredCountry) },
     {
-      label: f.whenItStarts,
-      value: details?.kind === 'number' ? f.startsOnInstall : f.startsOnConnect(place),
+      label: f.validity,
+      value: plan.validityDays === null ? f.validityNoExpiry : f.validityValue(daysLabel(plan.validityDays, t)),
     },
-    { label: f.validity, value: f.validityValue(daysLabel(option.validityDays, t)) },
-    {
-      label: f.callsTexts,
-      value: details?.kind === 'number' ? f.includesNumber : f.dataOnly,
-    },
-    { label: f.hotspot, value: yesNo(details?.hotspot, f.allowed) },
-    { label: f.topUps, value: details ? null : f.topUpsValue },
+    { label: f.callsTexts, value: plan.includesCalls ? f.includesNumber : f.dataOnly },
+    { label: f.topUps, value: f.topUpsValue },
+    // The API doesn't send these, so they're never guessed.
+    { label: f.hotspot, value: null },
   ];
-  if (details) facts.push({ label: f.network, value: details.network });
-  if (option.dataGb === null) {
-    if (details?.fairUse) {
-      facts.push({ label: f.fairUse, value: details.fairUse });
-    } else {
-      facts.push(
-        { label: f.fullSpeedPerDay, value: null },
-        { label: f.speedAfter, value: null },
-        { label: f.hotspotLimit, value: null },
-      );
-    }
-  }
+  if (plan.dataMb === null) facts.push({ label: f.fairUse, value: null });
   return facts;
 }
 
-/** FAQ for the detail page: live plans get the provider-safe set, as on the web. */
-export function faqsFor(entry: CatalogueEntry, live: boolean, t: Messages): FaqItem[] {
+export type FaqItem = { question: string; answer: string };
+
+export function faqsFor(entry: CatalogueEntry, t: Messages): FaqItem[] {
   const q = t.faq;
-  if (live) {
-    return [
-      {
-        question: q.whereQ,
-        answer: entry.kind === 'country' ? q.whereCountryA(entry.name) : q.whereRegionalA,
-      },
-      { question: q.allowanceQ, answer: q.allowanceA },
-      { question: q.callsQ, answer: q.callsA },
-    ];
-  }
-  const where = entry.kind === 'country' ? entry.name : q.everyCoveredCountry;
   return [
-    ...(entry.faqs ?? [
-      {
-        question: q.everywhereQ(entry.kind === 'country' ? entry.name : null),
-        answer: q.everywhereA,
-      },
-    ]),
-    { question: q.appsQ, answer: q.appsA },
-    { question: q.numberQ, answer: q.numberA(where) },
-    { question: q.startQ, answer: q.startA(where) },
+    { question: q.whereQ, answer: entry.kind === 'country' ? q.whereCountryA(entry.name) : q.whereRegionalA },
+    { question: q.allowanceQ, answer: q.allowanceA },
+    { question: q.callsQ, answer: q.callsA },
   ];
 }
 

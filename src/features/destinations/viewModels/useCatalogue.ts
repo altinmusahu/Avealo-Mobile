@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getMessages } from '@/i18n';
 import { ApiError } from '@/services/api/apiClient';
 import { catalogueService } from '@/services/catalogue/catalogueService';
-import type { Catalogue } from '@/services/catalogue/catalogueTypes';
+import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
 
 /**
  * A message for any failed request, in the app's language where the app knows
@@ -14,12 +14,16 @@ export function errorMessage(error: unknown) {
   if (error.status === 429) {
     return error.retryAfterSeconds ? t.common.tooManyAttemptsIn(error.retryAfterSeconds) : t.common.tooManyAttempts;
   }
+  if (error.code === 'CATALOGUE_UNAVAILABLE') return t.catalogue.unavailable;
   return error.message;
 }
 
+/** Always the same array, so effects that depend on the entries don't run on every render. */
+const NONE: CatalogueEntry[] = [];
+
 /** Loads the catalogue (cached in the service) with loading, error and pull-to-refresh state. */
 export function useCatalogue() {
-  const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
+  const [entries, setEntries] = useState<CatalogueEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -30,7 +34,7 @@ export function useCatalogue() {
       .getCatalogue({ force })
       .then(
         (next) => {
-          setCatalogue(next);
+          setEntries(next);
           setError(null);
         },
         (err) => setError(errorMessage(err)),
@@ -46,13 +50,9 @@ export function useCatalogue() {
   }, []);
 
   return {
-    entries: catalogue?.entries ?? [],
-    /** "mock" while the catalogue endpoint isn't on the backend yet. */
-    isPreview: catalogue?.source === 'mock',
-    /** The server couldn't load the provider catalogue. */
-    unavailable: catalogue?.unavailable ?? false,
-    loading: loading && !catalogue,
-    error: catalogue ? null : error,
+    entries: entries ?? NONE,
+    loading: loading && !entries,
+    error: entries ? null : error,
     refreshing,
     refresh: () => {
       setRefreshing(true);

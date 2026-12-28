@@ -1,6 +1,6 @@
-/** Types mirror the Avealo OpenAPI schemas (https://avealo.com/api/docs). */
+import type { DisplayCurrency } from '../currency/currencyTypes';
 
-export type Currency = 'EUR' | 'USD' | 'GBP' | 'CHF';
+/** Types mirror the Avealo OpenAPI schemas (https://avealo.com/api/docs). */
 
 export type User = {
   id: string;
@@ -13,7 +13,8 @@ export type User = {
   image: string | null;
   role: 'CUSTOMER' | 'ADMIN';
   locale: string;
-  preferredCurrency: Currency;
+  /** Read it with toDisplayCurrency: accounts from before may still have "GBP", which isn't offered any more. */
+  preferredCurrency: string;
   createdAt: string;
 };
 
@@ -34,7 +35,7 @@ export type SignUpRequest = {
   /** 8–128 characters */
   password: string;
   name?: string;
-  preferredCurrency?: Currency;
+  preferredCurrency?: DisplayCurrency;
   acceptTerms: true;
 };
 

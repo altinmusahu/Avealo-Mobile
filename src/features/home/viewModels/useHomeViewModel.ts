@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import type { CatalogueEntry, PlanKind } from '@/services/catalogue/catalogueTypes';
-import { inKind, matchesQuery, popularEntries, sortEntries } from '../../destinations/lib/catalogueLogic';
+import { inKind, matchesDestination, popularEntries, sortEntries } from '../../destinations/lib/catalogueLogic';
 import { useCatalogue } from '../../destinations/viewModels/useCatalogue';
 
 /** Tabs on the home screen; labels are in `t.home.categories`. */
@@ -21,7 +21,7 @@ export function useHomeViewModel() {
     'popular',
   );
   const searching = Boolean(query.trim());
-  const matches = searching ? inCategory.filter((entry) => matchesQuery(entry, query)) : [];
+  const matches = searching ? inCategory.filter((entry) => matchesDestination(entry, query)) : [];
   const popular = category === 'country' ? popularEntries(catalogue.entries) : [];
   const popularSlugs = new Set(popular.map((entry) => entry.slug));
 

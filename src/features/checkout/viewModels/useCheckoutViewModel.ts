@@ -1,49 +1,20 @@
-import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
-import { getMessages } from '@/i18n';
-import { ApiError, sessionHeaders } from '@/services/api/apiClient';
+import { useEffect, useState } from 'react';
+import { getMessages, useI18n } from '@/i18n';
+import { ApiError } from '@/services/api/apiClient';
 import { catalogueService } from '@/services/catalogue/catalogueService';
 import type { CatalogueEntry, PlanOption } from '@/services/catalogue/catalogueTypes';
-import { checkoutService, testModeOrderId } from '@/services/checkout/checkoutService';
+import { checkoutService } from '@/services/checkout/checkoutService';
+import { useCurrency } from '@/state/currency';
 import { useSession } from '@/state/session';
 import { isPurchasablePlanId } from '../../destinations/lib/catalogueLogic';
 import { errorMessage } from '../../destinations/viewModels/useCatalogue';
-
-/** Where the payment page should send the customer back to (avealo://checkout/return, exp://…/--/checkout/return in Expo Go). */
-const returnUrl = () => Linking.createURL('checkout/return');
-
-/**
- * A payment page closed before paying is reused when Pay is tapped again, rather
- * than creating another order. Paysera's links live 30 minutes; keep a margin.
- */
-const REUSE_PAYMENT_MS = 25 * 60 * 1000;
-
-type PendingPayment = { url: string; orderNumber: string; planId: string; createdAt: number };
-
-/** Still open-able: same plan, and the link hasn't expired yet. */
-const isReusable = (payment: PendingPayment | null, planId: string): payment is PendingPayment =>
-  payment !== null && payment.planId === planId && Date.now() - payment.createdAt < REUSE_PAYMENT_MS;
-
-const pendingPayment = (url: string, orderNumber: string, planId: string): PendingPayment => ({
-  url,
-  orderNumber,
-  planId,
-  createdAt: Date.now(),
-});
-
-/** The order-status screen's query params. */
-export type OrderStatusParams = {
-  orderId?: string;
-  orderNumber?: string;
-  sessionId?: string;
-  slug?: string;
-  planId?: string;
-};
+import { usePayment } from './usePayment';
 
 export function useCheckoutViewModel(slug: string, planId: string) {
   const router = useRouter();
+  const { t } = useI18n();
+  const { usdPrice } = useCurrency();
   const { setReturnTo } = useSession();
   const [entry, setEntry] = useState<CatalogueEntry | null>(null);
   const [plan, setPlan] = useState<PlanOption | null>(null);
@@ -51,31 +22,34 @@ export function useCheckoutViewModel(slug: string, planId: string) {
   const [loadError, setLoadError] = useState<string | null>(null);
   /** The plan isn't sold any more (or never was). */
   const [planGone, setPlanGone] = useState(false);
-  const [acceptTerms, setAcceptTerms] = useState(false);
-  const [termsError, setTermsError] = useState<string>();
   const [error, setError] = useState<string>();
-  const [submitting, setSubmitting] = useState(false);
-  /** Paysera's page, while the payment sheet is open. */
-  const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
-  /** Neutral note after the sheet closes without paying. */
-  const [info, setInfo] = useState<string>();
-  const pending = useRef<PendingPayment | null>(null);
+  /** The new price in US cents, after the server refused the one shown. */
+  const [changedPrice, setChangedPrice] = useState<number | null>(null);
 
-  /** State only changes in the promise callbacks, so it can run from an effect. */
-  function load() {
+  const payment = usePayment({
+    onPaid: (order) => router.replace({ pathname: '/checkout/return', params: order }),
+    onError: handleError,
+  });
+
+  /** Returns the plan as sold now. State only changes in the promise callbacks, so it can run from an effect. */
+  function load(force = false): Promise<PlanOption | null> {
     return catalogueService
-      .getPlans(slug)
+      .getDestination(slug, { force })
       .then(
-        (data) => {
-          const match = data.plans?.find((option) => option.id === planId) ?? null;
-          setEntry(data.entry);
+        (destination) => {
+          const match = destination.plans.find((option) => option.id === planId) ?? null;
+          // On sale but no plans at all: the server couldn't load them. That doesn't mean this one is gone.
+          const failed = !destination.plans.length && destination.fromPriceMinor !== null;
+          setEntry(destination);
           setPlan(match);
-          setPlanGone(!match || !isPurchasablePlanId(planId));
-          setLoadError(null);
+          setPlanGone(!failed && (!match || !isPurchasablePlanId(planId)));
+          setLoadError(failed ? getMessages().destination.plansUnavailable : null);
+          return match;
         },
         (err) => {
           if (err instanceof ApiError && err.code === 'NOT_FOUND') setPlanGone(true);
           else setLoadError(errorMessage(err));
+          return null;
         },
       )
       .finally(() => setLoading(false));
@@ -86,131 +60,51 @@ export function useCheckoutViewModel(slug: string, planId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, planId]);
 
-  const needsTerms = plan?.details?.kind === 'number';
-
-  function showStatus(params: OrderStatusParams) {
-    router.replace({ pathname: '/checkout/return', params: { ...params, slug, planId } });
-  }
-
-  async function pay() {
-    if (submitting || !plan) return;
-    if (needsTerms && !acceptTerms) {
-      setTermsError(getMessages().checkout.acceptTermsError);
-      return;
-    }
-
-    setSubmitting(true);
+  function pay() {
+    if (!plan) return;
     setError(undefined);
-    setInfo(undefined);
-    setTermsError(undefined);
-
-    // Closed the sheet a moment ago: open the same payment page again.
-    const previous = pending.current;
-    if (Platform.OS !== 'web' && isReusable(previous, plan.id)) {
-      setPaymentUrl(previous.url);
-      return;
-    }
-    pending.current = null;
-
-    // On the web, open the tab during the tap so pop-up blockers allow it; it's pointed at the payment page below.
-    const webTab = Platform.OS === 'web' ? window.open('', '_blank') : null;
-
-    try {
-      const checkout = await checkoutService.startCheckout({
+    setChangedPrice(null);
+    payment.pay(plan, () =>
+      checkoutService.startCheckout({
         planId: plan.id,
         destination: slug,
-        acceptTerms: needsTerms ? acceptTerms : false,
-        client: 'app',
-        returnUrl: returnUrl(),
-      });
-      const order = { orderId: checkout.orderId, orderNumber: checkout.orderNumber };
-
-      // Payment-free test mode: the order already exists and is paid.
-      const testOrderId = testModeOrderId(checkout.url);
-      if (testOrderId) {
-        webTab?.close();
-        showStatus({ ...order, orderId: testOrderId });
-        return;
-      }
-
-      if (Platform.OS === 'web') {
-        if (webTab) webTab.location.href = checkout.url;
-        else window.open(checkout.url, '_blank');
-        showStatus(order);
-        return;
-      }
-
-      // Phones: Paysera's page in a sheet over this screen (see PaymentSheet).
-      pending.current = pendingPayment(checkout.url, checkout.orderNumber, plan.id);
-      setPaymentUrl(checkout.url);
-    } catch (err) {
-      webTab?.close();
-      setSubmitting(false);
-      handleError(err);
-    }
+        priceMinor: plan.priceMinor,
+        method: 'other',
+      }),
+    );
   }
 
-  /**
-   * Paysera sent the customer back as paid. The status screen asks the backend
-   * whether that's true; the redirect alone proves nothing.
-   */
-  function paymentPaid(orderId: string, siteReturnUrl: string) {
-    const orderNumber = pending.current?.orderNumber;
-    pending.current = null;
-    setPaymentUrl(null);
-    // The site's return page asks Paysera about the order and starts delivering
-    // the eSIM straight away, without waiting for Paysera's webhook. Fire and forget.
-    fetch(siteReturnUrl, { headers: sessionHeaders(), credentials: 'omit' }).catch(() => undefined);
-    showStatus({ orderId, orderNumber });
-  }
-
-  /** Paysera sent the customer back without payment; that payment link is spent. */
-  function paymentCancelled() {
-    pending.current = null;
-    setPaymentUrl(null);
-    setSubmitting(false);
-    setInfo(getMessages().checkout.payment.cancelled);
-  }
-
-  /** The customer closed the sheet. The link stays usable for the next Pay tap. */
-  function paymentDismissed() {
-    setPaymentUrl(null);
-    setSubmitting(false);
-    setInfo(getMessages().checkout.payment.notCompleted);
-  }
-
-  function handleError(err: unknown) {
-    const t = getMessages();
+  async function handleError(err: unknown) {
     if (!(err instanceof ApiError)) {
       setError(errorMessage(err));
       return;
     }
-    switch (err.code) {
-      case 'UNAUTHORIZED':
-        // The API client has already signed the user out; come back here after logging in.
-        setReturnTo({ pathname: '/checkout/confirm', params: { slug, planId } });
-        return;
-      case 'NOT_FOUND':
-        catalogueService.invalidatePlans(slug);
-        setPlanGone(true);
-        return;
-      case 'CHECKOUT_UNAVAILABLE':
-        setError(t.checkout.unavailable);
-        return;
-      case 'TOO_MANY_REQUESTS':
-        setError(errorMessage(err));
-        return;
-      case 'VALIDATION_ERROR':
-        if (err.fieldErrors.acceptTerms?.length) {
-          setTermsError(t.checkout.acceptTermsError);
-          return;
-        }
-        setError(err.message);
-        return;
-      default:
-        setError(err.message);
+    if (err.code === 'UNAUTHORIZED') {
+      // The API client has already signed the user out; come back here after logging in.
+      setReturnTo({ pathname: '/checkout/confirm', params: { slug, planId } });
+    } else if (err.code === 'NOT_FOUND') {
+      catalogueService.invalidateDestination(slug);
+      setPlanGone(true);
+    } else if (err.code === 'CONFLICT') {
+      // The price changed. Show the new one; only the customer can confirm it, by tapping Pay again.
+      catalogueService.invalidateDestination(slug);
+      const current = await load(true);
+      if (!current) return;
+      if (current.priceMinor === plan?.priceMinor) setError(getMessages().checkout.unavailable);
+      else setChangedPrice(current.priceMinor);
+    } else {
+      setError(err.status >= 500 ? getMessages().checkout.unavailable : errorMessage(err));
     }
   }
+
+  const info =
+    changedPrice !== null
+      ? t.checkout.priceChanged(usdPrice(changedPrice))
+      : payment.ended === 'cancelled'
+        ? t.checkout.payment.cancelled
+        : payment.ended === 'dismissed'
+          ? t.checkout.payment.notCompleted
+          : null;
 
   return {
     entry,
@@ -218,21 +112,11 @@ export function useCheckoutViewModel(slug: string, planId: string) {
     loading,
     loadError,
     planGone,
-    needsTerms,
-    terms: plan?.details?.terms ?? [],
-    acceptTerms,
-    termsError,
     error,
+    /** Neutral note: the price changed, or the sheet closed without paying. */
     info,
-    submitting,
-    paymentUrl,
-    paymentPaid,
-    paymentCancelled,
-    paymentDismissed,
-    toggleAcceptTerms: () => {
-      setAcceptTerms((value) => !value);
-      setTermsError(undefined);
-    },
+    submitting: payment.submitting,
+    paymentSheet: payment.sheet,
     pay,
     retry: () => {
       setLoading(true);

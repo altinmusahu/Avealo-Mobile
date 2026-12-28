@@ -1,7 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMessages } from '@/i18n';
 import { accountService } from '@/services/account/accountService';
@@ -12,6 +11,7 @@ import { errorMessage } from '../../destinations/viewModels/useCatalogue';
 import { useNotice } from '../components/Notice';
 import { openSite } from '../lib/accountLogic';
 import { useOrderAccess } from '../lib/orderAccess';
+import { useInvoiceDownload } from './useInvoiceDownload';
 
 /** While an eSIM is being issued, check back this often… */
 const POLL_MS = 5000;
@@ -39,8 +39,8 @@ export function useOrderDetailViewModel(id: string | undefined) {
   const [unverified, setUnverified] = useState(false);
   /** Polled for 10 minutes and the eSIM still isn't there. */
   const [pollTimedOut, setPollTimedOut] = useState(false);
-  const [downloading, setDownloading] = useState(false);
   const { notice, show } = useNotice();
+  const invoice = useInvoiceDownload({ show, handleAccess: access.handle });
   const inFlight = useRef(false);
   const pollStartedAt = useRef<number | null>(null);
   const mounted = useRef(true);
@@ -123,31 +123,6 @@ export function useOrderDetailViewModel(id: string | undefined) {
     }
   }
 
-  async function downloadInvoice() {
-    if (!order?.invoiceUrl || downloading) return;
-    setDownloading(true);
-    const t = getMessages().orders;
-    try {
-      const uri = await accountService.downloadInvoice(order.invoiceUrl, order.orderNumber);
-      if (!uri) {
-        show(t.downloaded);
-      } else if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          UTI: 'com.adobe.pdf',
-          dialogTitle: t.invoiceTitle(order.orderNumber),
-        });
-      } else {
-        show(t.noSharing, 'error');
-      }
-    } catch (err) {
-      if (access.handle(err)) return;
-      show(err instanceof ApiError && err.status === 404 ? t.notReady : errorMessage(err), 'error');
-    } finally {
-      if (mounted.current) setDownloading(false);
-    }
-  }
-
   return {
     order,
     loading: loading && order === null,
@@ -157,7 +132,7 @@ export function useOrderDetailViewModel(id: string | undefined) {
     refreshing,
     preparing,
     pollTimedOut,
-    downloading,
+    downloading: invoice.downloading !== null,
     notice,
     /** Install links only exist on phones (and iOS 17.4+). */
     canInstall: (lpaString: string) => oneTapInstallUrl(lpaString) !== null,
@@ -179,7 +154,7 @@ export function useOrderDetailViewModel(id: string | undefined) {
     },
     copyCode,
     install,
-    downloadInvoice,
+    downloadInvoice: () => order && invoice.download(order.invoiceUrl, order.orderNumber),
     contactSupport: () => openSite(SUPPORT_PATH),
     verifyEmail: access.verifyEmail,
     backToOrders: () => (router.canGoBack() ? router.back() : router.replace('/account/orders')),

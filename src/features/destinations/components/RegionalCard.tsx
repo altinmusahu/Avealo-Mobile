@@ -2,17 +2,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import type { CatalogueEntry } from '@/services/catalogue/catalogueTypes';
-import { formatPrice, kindLabel } from '../lib/catalogueLogic';
+import { useCurrency } from '@/state/currency';
+import { flagCodeOf, kindLabel } from '../lib/catalogueLogic';
 import { colors } from '../theme';
 import DestinationFlag from './DestinationFlag';
 
 type Props = { entry: CatalogueEntry; onPress: () => void };
 
-/** Regional or global plan: navy card with tag, country count and a preview of covered countries. */
+/** Regional or global plan: navy card with tag and country count. */
 export default function RegionalCard({ entry, onPress }: Props) {
   const { t } = useI18n();
-  const covered = entry.coverage?.filter((country) => country.status === 'covered') ?? [];
-  const preview = covered.slice(0, 4).map((country) => country.name).join(', ');
+  const { price } = useCurrency();
 
   return (
     <Pressable
@@ -22,19 +22,14 @@ export default function RegionalCard({ entry, onPress }: Props) {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.top}>
-        <DestinationFlag entry={entry} size={34} />
-        <Text style={styles.tag}>{entry.tagline ?? kindLabel(entry, t)}</Text>
+        <DestinationFlag code={flagCodeOf(entry)} size={34} />
+        <Text style={styles.tag}>{kindLabel(entry, t)}</Text>
       </View>
       <Text numberOfLines={1} style={styles.name}>{entry.name}</Text>
-      {entry.countryCount ? <Text style={styles.meta}>{t.common.countries(entry.countryCount)}</Text> : null}
-      {preview ? (
-        <Text numberOfLines={1} style={styles.preview}>
-          {t.catalogue.includes(`${preview}${covered.length > 4 ? '…' : ''}`)}
-        </Text>
-      ) : null}
+      <Text style={styles.meta}>{t.common.countries(entry.countries)}</Text>
       <View style={styles.foot}>
         <Text style={styles.price}>
-          {entry.priceFrom !== null ? t.common.from(formatPrice(entry.priceFrom)) : t.catalogue.seePlans}
+          {entry.fromPriceMinor !== null ? t.common.from(price(entry.fromPriceMinor)) : t.catalogue.seePlans}
         </Text>
         <View style={styles.arrow}>
           <Ionicons name="arrow-forward" size={16} color={colors.navy} />
@@ -60,7 +55,6 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.white, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
   meta: { color: '#c7d1e3', fontSize: 13 },
-  preview: { color: '#9fb0cc', fontSize: 12 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   price: { color: colors.white, fontSize: 14, fontWeight: '600' },
   arrow: {

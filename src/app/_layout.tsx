@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { CurrencyProvider } from '@/state/currency';
 import { SessionProvider, useSession } from '@/state/session';
 
 // Keep the splash screen up while the saved session is restored.
@@ -9,7 +10,9 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   return (
     <SessionProvider>
-      <RootNavigator />
+      <CurrencyProvider>
+        <RootNavigator />
+      </CurrencyProvider>
     </SessionProvider>
   );
 }
