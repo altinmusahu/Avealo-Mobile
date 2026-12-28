@@ -37,8 +37,8 @@ Run `npm run build:web` to export the production site to `dist/`. Run `npx expo 
 
 ## Prices, currency and payment
 
-- The app only talks to the Avealo API (`https://avealo.com/api`, code in `../Avealo`), and there is no sample data: when the API can't be reached, screens show an error with a retry.
-- Catalogue and top-up prices are whole US cents. `useCurrency().price()` shows them in the customer's currency (EUR, USD or CHF) with the rates from `GET /api/currency/rates/`. Without a usable rate, prices show in US dollars.
+- The app talks to the Avealo API (`https://avealo.com/api`, code in `../Avealo`), and there is no sample data: when the API can't be reached, screens show an error with a retry.
+- Catalogue and top-up prices are whole US cents. `useCurrency().price()` shows them in the customer's currency (EUR, USD or CHF) with the rates from `GET /api/currency/rates/`, or straight from [Frankfurter](https://frankfurter.dev) (the website's source too) when that has none. Euros are the default. Without a usable rate, prices show in US dollars.
 - Customers are always charged in US dollars, so pay buttons use `usdPrice()`. Past orders and invoices keep their own amount and currency.
 - Plans and top-ups are paid on Paysera's page, inside the app on phones and in a new tab on the web. Its redirect back proves nothing: the app asks the API whether the order is paid.
 

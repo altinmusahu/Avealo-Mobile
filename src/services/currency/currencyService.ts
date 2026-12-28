@@ -7,6 +7,10 @@ import { DISPLAY_CURRENCIES, type DisplayCurrency, type Rates, type RatesRespons
 const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const STORAGE_KEY = 'avealo.rates';
 
+/** Frankfurter: free, no key, rates from central banks. The website's own source, so prices match. */
+const FALLBACK_URL = `https://api.frankfurter.dev/v2/rates?base=USD&quotes=${DISPLAY_CURRENCIES.filter((code) => code !== 'USD').join(',')}`;
+const FALLBACK_TIMEOUT_MS = 5000;
+
 /** Each rate with the time it arrived, so one that goes missing still ages by itself. */
 type KnownRates = Partial<Record<DisplayCurrency, { rate: number; at: number }>>;
 
@@ -41,6 +45,28 @@ async function save(rates: KnownRates) {
   }
 }
 
+const isComplete = (rates: Rates) => DISPLAY_CURRENCIES.every((code) => code === 'USD' || isRate(rates[code]));
+
+/** GET /currency/rates/ — public. */
+async function ratesFromAvealo(): Promise<Rates> {
+  const answer = await apiRequest<RatesResponse>('/currency/rates/');
+  return answer?.base === 'USD' ? (answer.rates ?? {}) : {};
+}
+
+/** A plain request to another company's service: no session, cookies or customer details. */
+async function ratesFromFrankfurter(): Promise<Rates> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FALLBACK_TIMEOUT_MS);
+  try {
+    const response = await fetch(FALLBACK_URL, { credentials: 'omit', signal: controller.signal });
+    if (!response.ok) throw new Error(`Exchange rates: HTTP ${response.status}`);
+    const rows = (await response.json()) as { base: string; quote: DisplayCurrency; rate: number }[];
+    return Object.fromEntries(rows.filter((row) => row.base === 'USD').map((row) => [row.quote, row.rate]));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Exchange rates, for display only: customers always pay in US dollars. */
 export const currencyService = {
   /** The last known rates that are at most 3 days old. Dollars always work. */
@@ -60,16 +86,15 @@ export const currencyService = {
     known = { ...(await readSaved()), ...known };
   },
 
-  /** GET /currency/rates/ — public. A currency missing from the answer keeps its last known rate. */
+  /** From Avealo, else from Frankfurter. A currency missing from both keeps its last known rate. */
   async refresh() {
-    const answer = await apiRequest<RatesResponse>('/currency/rates/');
+    let rates = await ratesFromAvealo().catch((): Rates => ({}));
+    if (!isComplete(rates)) rates = { ...(await ratesFromFrankfurter()), ...rates };
     const at = Date.now();
     const next = { ...known };
-    if (answer?.base === 'USD') {
-      for (const code of DISPLAY_CURRENCIES) {
-        const rate = answer.rates?.[code];
-        if (isRate(rate)) next[code] = { rate, at };
-      }
+    for (const code of DISPLAY_CURRENCIES) {
+      const rate = rates[code];
+      if (isRate(rate)) next[code] = { rate, at };
     }
     known = next;
     await save(next);
